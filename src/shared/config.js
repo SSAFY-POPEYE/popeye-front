@@ -1,8 +1,50 @@
 // 숫자 상수는 여기에만 둔다 (CLAUDE.md 규칙 15). 서버가 값을 주면 서버 값을 쓴다.
-// 재시도 간격 같은 나머지 값은 공통 기반(1단계)에서 테스트와 함께 추가한다.
+// 값과 출처는 docs/04-resilience.md 13절의 표와 같다.
 
 /** 대기 현황(API-08) 조회 간격. 2초 고정 (ADR-029). 개선 후보 P3이 이 값을 바꾼다. */
-export const QUEUE_POLL_INTERVAL_MS = 2_000;
+export const QUEUE_POLL_MS = 2_000;
 
-/** 요청 시간 제한. 명세에 없어 임시로 10초 (docs/06-open-questions.md C-7). */
+/** 실패한 뒤 다시 보내기까지 기다리는 시간. 1, 2, 4, 8초 (명세) */
+export const RETRY_STEPS_MS = [1_000, 2_000, 4_000, 8_000];
+
+/** RETRY_STEPS_MS를 다 쓴 뒤의 간격. 10초마다 (명세) */
+export const RETRY_MAX_MS = 10_000;
+
+/** 재시도 간격에 곱하는 지터의 최솟값. 0.8~1.2배 (제안. 명세에 크기가 없음) */
+export const RETRY_JITTER_MIN = 0.8;
+
+/** 재시도 간격에 곱하는 지터의 최댓값 */
+export const RETRY_JITTER_MAX = 1.2;
+
+/** 같은 작업이 이만큼 넘게 실패하면 FN-11 장애 안내를 얹는다 (명세) */
+export const FAILURE_NOTICE_AFTER_MS = 30_000;
+
+/** 요청 시간 제한. 명세에 없어 임시로 10초 (docs/06-open-questions.md C-7) */
 export const REQUEST_TIMEOUT_MS = 10_000;
+
+/** 예약 제한 시간. 표시용이고 판단은 서버가 한다 (정한 규칙) */
+export const RESERVE_LIMIT_SEC = 300;
+
+/** 남은 예약 시간이 이 값 이하가 되면 눈에 띄게 바꾼다 (명세) */
+export const RESERVE_WARN_SEC = 60;
+
+/** 차례가 온 뒤 입장할 수 있는 시간. 문구용이고 판단은 서버가 한다 (가정 A-4) */
+export const ENTRY_GRACE_SEC = 180;
+
+/** 목록 한 페이지의 항목 수 (제안) */
+export const PAGE_SIZE = 20;
+
+/** 남은 자리가 이 값 이하면 숫자를 강조한다 (제안) */
+export const LOW_SEATS = 5;
+
+/** 화면 오류 로그(API-18)의 message 최대 길이 (제안) */
+export const CLIENT_ERROR_MESSAGE_MAX = 1_000;
+
+/** 화면 오류 로그(API-18)의 stack 최대 길이 (제안) */
+export const CLIENT_ERROR_STACK_MAX = 4_000;
+
+/** 화면 오류 로그(API-18)의 pagePath 최대 길이 (제안) */
+export const CLIENT_ERROR_PATH_MAX = 200;
+
+/** 화면 오류 로그(API-18)의 appVersion 최대 길이 (제안) */
+export const CLIENT_ERROR_VERSION_MAX = 100;
