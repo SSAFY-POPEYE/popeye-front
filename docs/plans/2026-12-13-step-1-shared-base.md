@@ -1,7 +1,7 @@
 # step-1 공통 기반 계획
 
 - 작성일: 2026-12-13
-- 상태: 진행 중
+- 상태: 완료 (커밋 전)
 - 브랜치: `feat-shared-base` (`dev`에서 분기. `dev`와 `main`은 같은 커밋 `3fede2c`)
 - 관련 문서: `docs/07-plan.md` 1단계·2절, `docs/04-resilience.md` 1~3·5·8·11~14절, `docs/03-api.md` 1~6절, `docs/02-screens.md` 3절·FN-11, `docs/05-design.md` 2~3절, 시안 artifact "뽀빠이(POP-EYE) 화면 디자인"
 
@@ -103,18 +103,18 @@
 
 ## 구현 순서
 
-- [ ] 1. 이 계획을 `docs/plans/`에 저장하고, `dev`에서 `feat-shared-base` 브랜치를 만듭니다
-- [ ] 2. style 정리
-- [ ] 3. 문서: 05-design의 시안 위치와 토큰
-- [ ] 4. `config.js`와 `retryPolicy`, 테스트
-- [ ] 5. `serverClock`과 테스트. `http.js`가 이 파일을 쓰므로 먼저 만듭니다
-- [ ] 6. `http.js`, `endpoints.js`, 테스트
-- [ ] 7. `errors.js`, `myStatus.js`, 테스트
-- [ ] 8. `queryClient`의 재시도 기본값
-- [ ] 9. 토큰, `AppIcon`, `BaseButton`, `NoticeBand`, `LoadFailed`, `failureNotice.js`
-- [ ] 10. `errorReporting.js`, `CrashNotice`, `App.vue`와 `main.js` 연결 (서버 시각 자동 맞춤 포함)
-- [ ] 11. MSW 예시, 핸들러 18개, 시나리오 4개
-- [ ] 12. 검증 (아래), 06 F 기록, 계획 문서 상태 갱신
+- [x] 1. 이 계획을 `docs/plans/`에 저장하고, `dev`에서 `feat-shared-base` 브랜치를 만듭니다
+- [x] 2. style 정리
+- [x] 3. 문서: 05-design의 시안 위치와 토큰
+- [x] 4. `config.js`와 `retryPolicy`, 테스트
+- [x] 5. `serverClock`과 테스트. `http.js`가 이 파일을 쓰므로 먼저 만듭니다
+- [x] 6. `http.js`, `endpoints.js`, 테스트
+- [x] 7. `errors.js`, `myStatus.js`, 테스트
+- [x] 8. `queryClient`의 재시도 기본값
+- [x] 9. 토큰, `AppIcon`, `BaseButton`, `NoticeBand`, `LoadFailed`, `failureNotice.js`
+- [x] 10. `errorReporting.js`, `CrashNotice`, `App.vue`와 `main.js` 연결 (서버 시각 자동 맞춤 포함)
+- [x] 11. MSW 예시, 핸들러 18개, 시나리오 4개
+- [x] 12. 검증 (아래), 06 F 기록, 계획 문서 상태 갱신
 
 ## 커밋 단위
 
@@ -155,7 +155,7 @@
   - `NoticeBand`의 세 종류와 `LoadFailed`는 아직 쓰는 화면이 없습니다. 확인용 코드는 커밋하지 않고, 브라우저에서 잠깐 붙여 시안과 비교한 뒤 스크린샷으로 보여드립니다
 - `VITE_USE_MOCK=false`일 때 `src/mocks/*`를 불러오지 않는 것을 다시 확인합니다
 
-## 명세에 없어서 정한 것, 질문 (06 F에 기록)
+## 명세에 없어서 정한 것, 질문 (06 F-1~F-11에 기록)
 
 1. **재시도 기본값.** CLAUDE.md 규칙 12("기본값을 retryPolicy 함수로")와 04 3절("기본 `retry: false`, 필요한 조회에만")을 함께 지킵니다. 기본값은 retryPolicy 함수로 두되, 이 함수가 요청 종류가 흐름 조회일 때만 재시도합니다. 요청 종류는 `ApiError.requestType`에 실려 옵니다.
 2. **API 함수 위치.** 03-api("API 함수는 `endpoints.js`에만")를 따라 18개를 `shared/api/endpoints.js`에 둡니다. CLAUDE.md의 "기능 폴더에 API 함수" 문장과 어긋나므로, 기능 폴더에는 조회 훅만 둡니다.
@@ -177,4 +177,23 @@
 
 ## 변경 기록
 
-승인 뒤 계획과 달라진 점을 날짜와 함께 적는다.
+- 2026-12-13 커밋 순서: `http.test.js`와 `myStatus.test.js`가 응답 예시를 쓰므로, 응답 예시(`mocks/fixtures/responses.js`)를 6번 커밋 앞의 `feat(mocks): API 18개 응답 예시`로 옮겼다. 11번 커밋은 `feat(mocks): 핸들러 18개와 실패 시나리오`로 바꿨다.
+- 2026-12-13 `REQUEST_TYPE`을 `endpoints.js`가 아니라 `retryPolicy.js`에 뒀다. 재시도 표와 함께 두고, `serverClock`이 `endpoints.js`를 거치지 않게 하려는 것이다.
+- 2026-12-13 화면 오류 안내를 두 가지로 나눴다. 지금 화면을 그릴 수 없으면 화면 대신 띄우고, 다음 화면 파일을 받지 못하면 보던 화면 위에 띄운다 (규칙 3). 다른 화면으로 옮겨 가면 지운다 (F-8).
+- 2026-12-13 MSW 기본 핸들러가 `serverTime`을 지금 시각으로 바꿔 돌려준다 (F-11). `server-time-ahead`는 모든 응답의 `serverTime`을 3분 앞당긴다.
+- 2026-12-13 `LoadFailed`의 진행 중 문구를 따로 만들지 않았다. 명세에 없는 문구를 피하려고 "다시 시도" 글자와 도는 표시만 쓴다.
+
+## 검증 결과
+
+- `npm run lint` 통과, `npm run test` 6개 파일 60개 통과, `npm run build` 통과
+- 빌드 gzip: `index.html` 0.26 kB, 처음 받는 JS 49.75 kB (기준선 44.64 kB), CSS 3.30 kB (기준선 2.40 kB), 화면 조각 0.21~0.23 kB. 빌드 결과에 MSW 코드 없음
+- 브라우저 (MSW)
+  - `?mock=busy`: API-05 재시도 간격 1.17, 2.36, 4.64, 8.31초. 화면은 막히지 않음
+  - `http.js`가 고른 실패 종류: 503 HTML은 `http`(`code: null`), `network-down`은 `network`, `timeout`은 10.0초 뒤 `timeout`
+  - `?mock=server-time-ahead`: 서버 시계가 기기보다 180초 앞섬. API-05와 API-07 응답 모두 같은 값
+  - 그리기 오류를 일부러 냄: 화면 대신 안내, API-18 한 번 (이메일·전화번호 지움, 경로에 쿼리 없음), 같은 오류 반복 때 다시 보내지 않음
+  - 화면 파일을 받지 못함: 보던 화면 위에 안내, `RESOURCE_LOAD_ERROR`
+  - `?mock=busy`에서 스크립트 오류 2개: API-18을 각 한 번 보내고 503을 받은 뒤 다시 보내지 않음
+  - 안내 띠 3종과 버튼 4종의 계산된 색·여백·높이가 시안 값과 같음
+  - `useFailureNotice`: 29초에는 안내 없음, 30초가 지나면 단계 안내, 성공하면 지움
+- 측정 안 함: 팝업 상세에서 대기 화면까지의 요청 수, 대기 중 1분 동안의 요청 수 (화면이 아직 없음)
