@@ -1,7 +1,10 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import { VueQueryPlugin } from '@tanstack/vue-query';
+import { getServerTime } from '@/shared/api/endpoints.js';
+import { serverClock } from '@/shared/time/serverClock.js';
 import App from './App.vue';
+import { installErrorReporting } from './errorReporting.js';
 import { router } from './router.js';
 import { queryClient } from './queryClient.js';
 import './styles.css';
@@ -14,5 +17,10 @@ async function startMocks() {
 }
 
 startMocks().finally(() => {
-  createApp(App).use(createPinia()).use(router).use(VueQueryPlugin, { queryClient }).mount('#app');
+  const app = createApp(App);
+  installErrorReporting({ app, router });
+  app.use(createPinia()).use(router).use(VueQueryPlugin, { queryClient });
+  // 앱을 시작할 때, 탭으로 돌아올 때, 연결이 돌아올 때 서버 시각을 맞춘다
+  serverClock.startAutoSync(getServerTime);
+  app.mount('#app');
 });
