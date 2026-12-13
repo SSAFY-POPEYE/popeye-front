@@ -16,6 +16,12 @@
   --color-primary-soft: #e8f3ff;
   --color-primary-soft-border: #c9e2ff;
   --color-danger-text: #b42318;
+  /* 안내 띠의 오류·주의 색. 시안에서 옮겼다 (docs/05-design.md 2절) */
+  --color-danger-soft: #fef1f0;
+  --color-danger-soft-border: #f7c8c3;
+  --color-warning-text: #6b4a00;
+  --color-warning-soft: #fff6db;
+  --color-warning-soft-border: #f2d98a;
   --color-disabled: #e9ecf1;
   --color-disabled-text: #5a606c;
 
