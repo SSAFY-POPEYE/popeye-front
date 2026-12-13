@@ -1,0 +1,21 @@
+// 여기 있는 API만 MSW가 답한다. 실제 서버에 붙인 API는 지운다 (docs/08-local-backend.md 4절).
+export const mockedApis = [
+  'API-01',
+  'API-02',
+  'API-03',
+  'API-04',
+  'API-05',
+  'API-06',
+  'API-07',
+  'API-08',
+  'API-09',
+  'API-10',
+  'API-11',
+  'API-12',
+  'API-13',
+  'API-14',
+  'API-15',
+  'API-16',
+  'API-17',
+  'API-18',
+]

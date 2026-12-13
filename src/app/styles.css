@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* 토큰은 docs/05-design.md 2절의 이름 그대로다. 색을 컴포넌트에 직접 쓰지 않는다. */
+@theme {
+  --color-text: #16181d;
+  --color-text-sub: #3d434e;
+  --color-text-muted: #5f6673;
+  --color-border: #e4e7ec;
+  --color-border-strong: #c5cad3;
+  --color-surface: #ffffff;
+  --color-surface-sub: #f6f7f9;
+  --color-track: #f1f3f6;
+  --color-primary: #3182f6; /* 더 진하게 할지 미정 (D-3) */
+  --color-primary-text: #1b64da;
+  --color-primary-text-hover: #1957c2;
+  --color-primary-soft: #e8f3ff;
+  --color-primary-soft-border: #c9e2ff;
+  --color-danger-text: #b42318;
+  --color-disabled: #e9ecf1;
+  --color-disabled-text: #5a606c;
+
+  /* 웹 폰트 파일은 넣지 않았다. 시스템 글꼴로 시작한다 (D-4). */
+  --font-sans: Inter, 'Noto Sans KR', system-ui, sans-serif;
+
+  --radius-button: 10px;
+  --radius-item: 12px;
+  --radius-card: 16px;
+  --radius-bar: 999px;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+}
+
+/* 번호, 남은 시간, 남은 자리에 쓴다. 값이 바뀔 때 글자가 흔들리지 않는다. */
+@utility nums {
+  font-variant-numeric: tabular-nums;
+}
