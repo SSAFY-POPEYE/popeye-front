@@ -18,4 +18,4 @@ export const mockedApis = [
   'API-16',
   'API-17',
   'API-18',
-]
+];

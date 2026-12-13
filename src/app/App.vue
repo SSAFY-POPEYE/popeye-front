@@ -1,5 +1,5 @@
 <script setup>
-import AppHeader from '@/shared/ui/AppHeader.vue'
+import AppHeader from '@/shared/ui/AppHeader.vue';
 </script>
 
 <template>
