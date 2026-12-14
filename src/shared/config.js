@@ -4,6 +4,13 @@
 /** 대기 현황(API-08) 조회 간격. 2초 고정 (ADR-029). 개선 후보 P3이 이 값을 바꾼다. */
 export const QUEUE_POLL_MS = 2_000;
 
+/**
+ * 줄 서기(API-07)로 방금 받은 내 상태를 대기 화면이 API-06 없이 쓰는 시간 (제안).
+ * 오픈 순간에 요청 수를 두 배로 만들지 않으려는 것이다 (docs/04-resilience.md 6절).
+ * 이보다 오래된 값이면 대기 화면에 들어올 때 API-06으로 다시 확인한다 (CLAUDE.md 규칙 10).
+ */
+export const MY_STATUS_REUSE_MS = 5_000;
+
 /** 남은 시간(오픈까지, 예약 제한 시간)을 서버 시각으로 다시 계산하는 간격 (제안) */
 export const CLOCK_TICK_MS = 1_000;
 

@@ -1,6 +1,7 @@
 // 화면 13개 (docs/02-screens.md 1절). 전부 지연 로딩한다.
 // meta는 들어올 수 있는 조건이다. requiresAuth와 guestOnly는 app/authGuard.js가 검사하고,
 // requiresAdmin은 10단계(관리자 리포트)에서 검사한다.
+// focus는 머리말을 메뉴 없이 팝업 이름만 보여주는 화면이다 (shared/ui/AppHeader.vue).
 export const routes = [
   {
     path: '/',
@@ -28,13 +29,13 @@ export const routes = [
     path: '/popups/:popupId/queue',
     name: 'queue',
     component: () => import('@/features/queue/QueuePage.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, focus: true },
   },
   {
     path: '/popups/:popupId/reserve',
     name: 'reserve',
     component: () => import('@/features/reservation/ReservePage.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, focus: true },
   },
   {
     path: '/reservations/:reservationId/complete',

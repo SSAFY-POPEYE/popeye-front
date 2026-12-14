@@ -1,20 +1,28 @@
 <script setup>
 import { computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/shared/auth/authStore.js';
 import { loginLocation, safeRedirect } from '@/shared/auth/redirect.js';
+import { headerContext } from './headerContext.js';
 
 // 머리말 (docs/05-design.md 3절, 시안 Login·My의 머리말).
 // 손님: 팝업 · 로그인 · 회원가입. 회원: 팝업 · 마이페이지 · "OOO 님" · 로그아웃.
 // 로그인과 회원가입 링크는 지금 보던 화면을 돌아올 곳으로 넘긴다 (FN-02).
+// 대기·예약 화면(route.meta.focus)은 시안 QueueWaiting처럼 로고를 링크로 두지 않고,
+// 메뉴 대신 팝업 이름(headerContext)만 보여준다 (서산 결정 12-14).
 
 const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
 const auth = useAuthStore();
 const { isLoggedIn, member } = storeToRefs(auth);
+
+const focus = computed(() => route.meta.focus === true);
+const logo = computed(() => (focus.value
+  ? { is: 'span' }
+  : { is: RouterLink, to: { name: 'popup-list' } }));
 
 // 로그인·가입 화면에서는 그 화면이 받은 돌아올 곳을 이어 준다
 const returnPath = computed(() => (
@@ -47,8 +55,9 @@ const NAV_LINK_CLASS = [
     class="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b border-border
       bg-surface px-8 py-2"
   >
-    <RouterLink
-      :to="{ name: 'popup-list' }"
+    <component
+      :is="logo.is"
+      :to="logo.to"
       class="inline-flex min-h-11 items-center gap-2 text-[20px] font-extrabold tracking-[-0.02em]
         text-text"
     >
@@ -73,8 +82,15 @@ const NAV_LINK_CLASS = [
         />
       </svg>
       <span>POP-EYE</span>
-    </RouterLink>
+    </component>
+    <span
+      v-if="focus"
+      class="text-sm text-text-sub"
+    >
+      {{ headerContext }}
+    </span>
     <nav
+      v-else
       aria-label="주요 메뉴"
       class="flex flex-wrap items-center gap-1"
     >

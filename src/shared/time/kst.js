@@ -86,6 +86,16 @@ export const formatDateTime = (isoTime) => {
 };
 
 /**
+ * 시·분·초. 대기 화면의 "마지막 갱신"에 쓴다.
+ * @param {string} isoTime
+ * @returns {string} 14:03:22
+ */
+export const formatClock = (isoTime) => {
+  const date = new Date(Date.parse(isoTime) + KST_OFFSET_MS);
+  return `${formatTime(isoTime)}:${pad2(date.getUTCSeconds())}`;
+};
+
+/**
  * 방문 시간대.
  * @param {string} startsAt
  * @param {string} endsAt
