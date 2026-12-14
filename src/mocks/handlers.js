@@ -6,9 +6,17 @@ import {
   errorBody,
 } from './fixtures/responses.js';
 import { mockedApis } from './mockedApis.js';
+import { toKstIso } from './mockTime.js';
+import {
+  enter,
+  issueTicket,
+  myStatus,
+  queueStatus,
+} from './queueModel.js';
 
 // API ID별 핸들러. 응답은 mocks/fixtures의 예시를 그대로 돌려준다.
-// 상태가 바뀌는 정상 흐름(번호 증가, 입장, 예약)은 해당 기능 단계(4·5단계)에서 넣는다.
+// 줄 서기, 대기, 입장(API-06~09)은 움직이는 가짜 대기열(queueModel.js)이 답한다.
+// 예약의 정상 흐름(API-10~13)은 5단계에서 넣는다.
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const url = (path) => `${API_BASE}${path}`;
@@ -26,14 +34,14 @@ export const setMockClockOffset = (offsetMs) => {
   mockClock.offsetMs = offsetMs;
 };
 
+/** 가짜 서버의 지금(밀리초) */
+export const mockNowMs = () => Date.now() + mockClock.offsetMs;
+
 /**
  * 가짜 서버의 지금 시각(에서 addMs 뒤)을 '2026-12-13T17:45:00.123+09:00' 모양으로
  * @param {number} [addMs]
  */
-export const mockServerTime = (addMs = 0) => {
-  const kst = new Date(Date.now() + mockClock.offsetMs + addMs + 9 * 60 * 60 * 1000);
-  return `${kst.toISOString().slice(0, 23)}+09:00`;
-};
+export const mockServerTime = (addMs = 0) => toKstIso(mockNowMs() + addMs);
 
 /**
  * 예시의 serverTime은 2026-12-20으로 고정돼 있다. 그대로 주면 서버 시계가 그날로 맞춰지므로
@@ -101,6 +109,17 @@ export const replyPopupDetail = (popupId, details = POPUP_DETAILS) => {
   return HttpResponse.json({ code: 'POPUP_DETAIL', data: detail });
 };
 
+/** 가짜 대기열의 결과({ status, body })를 응답으로 */
+const fromModel = ({ status, body }) => HttpResponse.json(body, { status });
+
+const readJson = async (request) => {
+  try {
+    return await request.json();
+  } catch {
+    return {};
+  }
+};
+
 const handlersByApi = {
   'API-01': [http.post(url('/auth/signup'), reply('API-01'))],
   'API-02': [http.post(url('/auth/login'), reply('API-02'))],
@@ -111,10 +130,26 @@ const handlersByApi = {
     http.get(url('/popups/:popupId'), ({ params }) => replyPopupDetail(params.popupId)),
   ],
   'API-05': [http.get(url('/server-time'), replyServerTime)],
-  'API-06': [http.get(url('/popups/:popupId/me'), reply('API-06'))],
-  'API-07': [http.post(url('/popups/:popupId/queue/tickets'), reply('API-07'))],
-  'API-08': [http.get(url('/popups/:popupId/queue/status'), reply('API-08'))],
-  'API-09': [http.post(url('/popups/:popupId/entry'), reply('API-09'))],
+  'API-06': [
+    http.get(url('/popups/:popupId/me'), ({ params }) => fromModel(
+      myStatus(params.popupId, mockNowMs()),
+    )),
+  ],
+  'API-07': [
+    http.post(url('/popups/:popupId/queue/tickets'), async ({ params, request }) => fromModel(
+      issueTicket(params.popupId, await readJson(request), mockNowMs()),
+    )),
+  ],
+  'API-08': [
+    http.get(url('/popups/:popupId/queue/status'), ({ params }) => fromModel(
+      queueStatus(params.popupId, mockNowMs()),
+    )),
+  ],
+  'API-09': [
+    http.post(url('/popups/:popupId/entry'), async ({ params, request }) => fromModel(
+      enter(params.popupId, await readJson(request), mockNowMs()),
+    )),
+  ],
   'API-10': [http.post(url('/popups/:popupId/entry/start'), reply('API-10'))],
   'API-11': [http.get(url('/popups/:popupId/time-slots'), reply('API-11'))],
   'API-12': [http.post(url('/popups/:popupId/reservations'), reply('API-12'))],
