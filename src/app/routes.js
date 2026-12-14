@@ -1,5 +1,6 @@
 // 화면 13개 (docs/02-screens.md 1절). 전부 지연 로딩한다.
-// meta는 들어올 수 있는 조건을 적어 둔 것이고, 가드는 2단계(회원)에서 만든다.
+// meta는 들어올 수 있는 조건이다. requiresAuth와 guestOnly는 app/authGuard.js가 검사하고,
+// requiresAdmin은 10단계(관리자 리포트)에서 검사한다.
 export const routes = [
   {
     path: '/',
