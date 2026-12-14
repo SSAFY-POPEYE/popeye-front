@@ -1,3 +1,5 @@
+import { kstDate } from '@/shared/time/kst.js';
+
 // 회원가입 입력 검사와 보낼 본문 (docs/02-screens.md FN-01, docs/03-api.md API-01).
 // 화면에서 먼저 검사하고(서산 결정 12-14), 서버의 fieldErrors도 같은 칸 아래에 보여준다.
 // 최종 판단은 서버가 한다. 아래 길이는 API-01 검증 규칙(제안)을 옮긴 것이라 서버 값이 바뀌면 함께 고친다.
@@ -7,7 +9,9 @@ const PASSWORD_MAX_LENGTH = 128;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^\d{10,11}$/;
 const BIRTH_DATE_PATTERN = /^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/;
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** 서버 시각의 한국 날짜 (shared/time/kst.js). 회원가입 화면이 오늘 날짜로 쓴다 */
+export { kstDate };
 
 /** 성별 선택지. 문구는 06-open-questions C-12 */
 export const GENDER_OPTIONS = Object.freeze([
@@ -35,15 +39,6 @@ export const SIGNUP_FIELDS = Object.freeze([
  * @property {string} gender GENDER_OPTIONS의 value. 고르지 않았으면 ''
  * @property {string} phone
  */
-
-/**
- * 서버 시각의 한국 날짜. 기기 시계와 시간대를 쓰지 않는다 (CLAUDE.md 규칙 6).
- * @param {number} serverNowMs serverClock.now()
- * @returns {string} 2026-12-14
- */
-export const kstDate = (serverNowMs) => {
-  return new Date(serverNowMs + KST_OFFSET_MS).toISOString().slice(0, 10);
-};
 
 /**
  * 생년월일 입력을 2001-01-01 모양으로 바꾼다. 없는 날짜(2월 30일)나 다른 모양이면 null.

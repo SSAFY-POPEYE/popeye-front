@@ -88,10 +88,12 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | `StatCard` | 라벨(14px, `text-muted`) + 숫자(28px 700). 대기 화면의 "현재 입장 번호", "내 차례까지" |
 | `ProgressBar` | `role="progressbar"`. 높이 6~8px |
 | `Countdown` | `serverClock` 기준으로 남은 시간을 `mm:ss`로 보여준다 |
-| `EmptyState` | 빈 목록 문구와 다음 행동 버튼 |
+| `EmptyState` | 빈 목록 문구와 다음 행동 버튼. 동그라미 아이콘 + 제목 22px 700. `LoadFailed`와 같은 틀 (시안 ListEmpty, NotFound) |
 | `LoadFailed` | "불러오지 못했어요"와 다시 시도 버튼 |
 | `PageNotFound` | "찾을 수 없는 …이에요"와 이동 버튼 |
-| `Pagination` | 20개씩. 이전, 다음 |
+| `PageNav` | 20개씩 나눈 목록의 이동. 이전, 번호(지금 쪽 주변 5개), 다음. 44px 정사각, 지금 쪽은 `text` 바탕 흰 글자 (시안 Main) |
+| `StatusBadge` | 상태 알약. 높이 28px, 13px 600. 예약 예정 `track` 바탕 `text`, 예약 중 `primary-soft` 바탕 `primary-text`, 매진 `track` 바탕 `text-muted` (시안 Main) |
+| `ButtonLink` | 버튼 모양의 이동 링크(`RouterLink`). 모양은 `BaseButton`과 같다. 예: "로그인하고 줄 서기", "내 예약 보기" |
 
 ## 4. 화면별 요점
 
