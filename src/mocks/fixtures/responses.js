@@ -46,6 +46,19 @@ const TIME_SLOT = {
   endsAt: '2026-12-21T14:00:00+09:00',
 };
 
+/**
+ * 방문 시간대 예시를 만든다. 날짜마다 시작 시각 목록대로 한 시간짜리 시간대를 만든다.
+ * @param {number} firstSlotId 첫 slotId. 하나씩 늘린다
+ * @param {Record<string, number[]>} hoursByDate { '2026-12-21': [13, 14] }
+ */
+const slotsOf = (firstSlotId, hoursByDate) => Object.entries(hoursByDate)
+  .flatMap(([date, hours]) => hours.map((hour) => ({ date, hour })))
+  .map(({ date, hour }, index) => ({
+    slotId: String(firstSlotId + index),
+    startsAt: `${date}T${String(hour).padStart(2, '0')}:00:00+09:00`,
+    endsAt: `${date}T${String(hour + 1).padStart(2, '0')}:00:00+09:00`,
+  }));
+
 const POPUP_SUMMARY = {
   popupId: FIXTURE_POPUP_ID,
   name: 'POP-EYE 체험 팝업',
@@ -56,11 +69,100 @@ const POPUP_SUMMARY = {
   status: 'UPCOMING',
 };
 
+/**
+ * API-03(팝업 목록)의 예시. 서버처럼 예약 오픈 시각이 빠른 순서다 (03-api API-03).
+ * 501이 첫 예시이고, 나머지는 목록 화면의 상태 3가지를 보이려고 넣었다.
+ */
+export const POPUP_SUMMARIES = [
+  {
+    popupId: '503',
+    name: '오로라 캔들 쇼룸',
+    location: '부산 부산진구 전포동',
+    operationStartDate: '2026-12-12',
+    operationEndDate: '2026-12-20',
+    bookingOpensAt: '2026-12-08T14:00:00+09:00',
+    status: 'SOLD_OUT',
+  },
+  {
+    popupId: '502',
+    name: '포근포근 니트 마켓',
+    location: '대구 중구 동성로',
+    operationStartDate: '2026-12-19',
+    operationEndDate: '2026-12-25',
+    bookingOpensAt: '2026-12-10T12:00:00+09:00',
+    status: 'OPEN',
+  },
+  {
+    popupId: '504',
+    name: '솜사탕 클럽 팝업스토어',
+    location: '서울 성동구 성수동',
+    operationStartDate: '2026-12-20',
+    operationEndDate: '2026-12-23',
+    bookingOpensAt: '2026-12-15T14:00:00+09:00',
+    status: 'UPCOMING',
+  },
+  {
+    popupId: '505',
+    name: '미드나잇 레코드 페어',
+    location: '서울 마포구 연남동',
+    operationStartDate: '2026-12-26',
+    operationEndDate: '2026-12-27',
+    bookingOpensAt: '2026-12-18T20:00:00+09:00',
+    status: 'UPCOMING',
+  },
+  POPUP_SUMMARY,
+];
+
 const POPUP_DETAIL = {
   ...POPUP_SUMMARY,
   description: '팝업 소개',
   maxCompanions: 1,
-  timeSlots: [TIME_SLOT],
+  // 701, 702는 API-11 예시의 시간대와 같다
+  timeSlots: slotsOf(701, {
+    '2026-12-21': [13, 14, 15],
+    '2026-12-22': [13, 14, 15],
+    '2026-12-23': [13, 15],
+  }),
+};
+
+const summaryOf = (popupId) => POPUP_SUMMARIES.find((popup) => popup.popupId === popupId);
+
+/**
+ * API-04(팝업 상세)의 예시. 키는 popupId다. 여기 없는 popupId는 404 POPUP_NOT_FOUND다.
+ * @type {Record<string, Object>}
+ */
+export const POPUP_DETAILS = {
+  [FIXTURE_POPUP_ID]: POPUP_DETAIL,
+  503: {
+    ...summaryOf('503'),
+    description: '겨울 향 캔들을 직접 맡아 보고 고르는 쇼룸이에요.',
+    maxCompanions: 2,
+    timeSlots: slotsOf(731, { '2026-12-19': [11, 12], '2026-12-20': [11, 12] }),
+  },
+  502: {
+    ...summaryOf('502'),
+    description: '손뜨개 작가 12팀이 모인 니트 마켓이에요.\n입장할 때 예약 번호를 보여 주세요.',
+    maxCompanions: 1,
+    timeSlots: slotsOf(721, { '2026-12-19': [12, 13, 14], '2026-12-20': [12, 13] }),
+  },
+  504: {
+    ...summaryOf('504'),
+    description: '솜사탕 클럽의 겨울 한정 굿즈를 가장 먼저 만나는 팝업이에요. '
+      + '방문 시간대를 예약한 분만 입장할 수 있어요.',
+    maxCompanions: 2,
+    timeSlots: slotsOf(741, {
+      '2026-12-20': [11, 12, 13, 14, 15, 16],
+      '2026-12-21': [11, 12, 13, 14, 15, 16],
+      '2026-12-22': [11, 12, 13],
+      '2026-12-23': [11, 12, 13],
+    }),
+  },
+  505: {
+    ...summaryOf('505'),
+    description: 'LP와 카세트를 사고팔 수 있는 이틀짜리 레코드 페어예요.',
+    maxCompanions: 0,
+    timeSlots: slotsOf(761, { '2026-12-26': [18, 19, 20], '2026-12-27': [18, 19] }),
+  },
 };
 
 const RESERVATION_DETAIL = {
@@ -76,7 +178,11 @@ const RESERVATION_DETAIL = {
   createdAt: '2026-12-20T14:00:40+09:00',
 };
 
-const pageOf = (items) => ({
+/**
+ * 목록 응답의 data (03-api 1절 "페이지"). 첫 페이지에 모두 들어 있다.
+ * @param {Array<*>} items
+ */
+export const pageOf = (items) => ({
   items,
   page: 0,
   size: 20,
@@ -131,7 +237,7 @@ export const SUCCESS = {
       },
     },
   },
-  'API-03': { status: 200, body: { code: 'POPUP_LIST', data: pageOf([POPUP_SUMMARY]) } },
+  'API-03': { status: 200, body: { code: 'POPUP_LIST', data: pageOf(POPUP_SUMMARIES) } },
   'API-04': { status: 200, body: { code: 'POPUP_DETAIL', data: POPUP_DETAIL } },
   'API-05': {
     status: 200,

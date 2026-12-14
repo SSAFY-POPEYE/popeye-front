@@ -1,6 +1,21 @@
 import { HttpResponse, delay, http } from 'msw';
-import { BUSY_HTML, errorBody } from './fixtures/responses.js';
-import { API_BASE, replyServerTime } from './handlers.js';
+import {
+  BUSY_HTML,
+  FIXTURE_POPUP_ID,
+  MY_STATUS_BODIES,
+  POPUP_DETAILS,
+  POPUP_SUMMARIES,
+  errorBody,
+  pageOf,
+} from './fixtures/responses.js';
+import {
+  API_BASE,
+  mockServerTime,
+  replyPopupDetail,
+  replyPopupPage,
+  replyServerTime,
+  withServerTime,
+} from './handlers.js';
 
 // 실패를 일부러 만드는 시나리오 (docs/04-resilience.md 14절, 06-open-questions D-7).
 // 주소에 ?mock=이름을 붙여 고른다. 고른 시나리오는 탭을 닫을 때까지 유지되고, ?mock=off로 끈다.
@@ -11,6 +26,14 @@ const STORAGE_KEY = 'popeye.mock';
 const EVERY_API = `${API_BASE}/*`;
 const SIGNUP_URL = `${API_BASE}/auth/signup`;
 const LOGIN_URL = `${API_BASE}/auth/login`;
+const SERVER_TIME_URL = `${API_BASE}/server-time`;
+const POPUPS_URL = `${API_BASE}/popups`;
+const POPUP_URL = `${API_BASE}/popups/:popupId`;
+const MY_STATUS_URL = `${API_BASE}/popups/:popupId/me`;
+
+const MANY_POPUPS_COUNT = 45;
+const OPENING_SOON_MS = 30 * 1000;
+const CLOCK_AHEAD_MS = 3 * 60 * 1000;
 
 const busyHtml = () => new HttpResponse(BUSY_HTML, {
   status: 503,
@@ -31,6 +54,43 @@ const failTimes = (times, fail) => {
     return fail();
   };
 };
+
+// many-popups: 예시 5개를 돌려 가며 팝업 45개를 만든다. popupId는 6001부터
+const manyPopups = () => {
+  const summaries = [...Array(MANY_POPUPS_COUNT).keys()].map((index) => {
+    const base = POPUP_SUMMARIES[index % POPUP_SUMMARIES.length];
+    return { ...base, popupId: String(6001 + index), name: `${base.name} ${index + 1}` };
+  });
+  const details = Object.fromEntries(summaries.map((summary, index) => {
+    const base = POPUP_SUMMARIES[index % POPUP_SUMMARIES.length];
+    return [summary.popupId, { ...POPUP_DETAILS[base.popupId], ...summary }];
+  }));
+  return { summaries, details };
+};
+
+// opening-soon: 팝업 501의 오픈 시각을 첫 요청 때 "서버 시각으로 30초 뒤"로 정하고, 페이지를 새로 열 때까지 둔다
+const openingSoon = () => {
+  const state = { opensAt: null };
+  const opensAt = () => {
+    if (!state.opensAt) state.opensAt = mockServerTime(OPENING_SOON_MS);
+    return state.opensAt;
+  };
+  const withOpensAt = (popup) => (popup.popupId === FIXTURE_POPUP_ID
+    ? { ...popup, bookingOpensAt: opensAt(), status: 'UPCOMING' }
+    : popup);
+  return {
+    list: ({ request }) => replyPopupPage(POPUP_SUMMARIES.map(withOpensAt), request),
+    detail: ({ params }) => {
+      if (params.popupId !== FIXTURE_POPUP_ID) return undefined;
+      return replyPopupDetail(params.popupId, {
+        [FIXTURE_POPUP_ID]: withOpensAt(POPUP_DETAILS[FIXTURE_POPUP_ID]),
+      });
+    },
+  };
+};
+
+const MANY = manyPopups();
+const OPENING_SOON = openingSoon();
 
 /**
  * @typedef {Object} Scenario
@@ -59,8 +119,8 @@ export const SCENARIOS = {
   },
   'server-time-ahead': {
     description: '서버 시각이 기기보다 3분 빠름',
-    handlers: [http.get(`${API_BASE}/server-time`, replyServerTime)],
-    serverOffsetMs: 3 * 60 * 1000,
+    handlers: [http.get(SERVER_TIME_URL, replyServerTime)],
+    serverOffsetMs: CLOCK_AHEAD_MS,
   },
 
   // 회원 (2단계)
@@ -123,6 +183,41 @@ export const SCENARIOS = {
           { status: 401 },
         );
       }),
+    ],
+  },
+
+  // 둘러보기 (3단계)
+  'list-empty': {
+    description: '팝업 목록(API-03)이 빈 목록',
+    handlers: [
+      http.get(POPUPS_URL, () => HttpResponse.json({ code: 'POPUP_LIST', data: pageOf([]) })),
+    ],
+  },
+  'many-popups': {
+    description: `팝업 목록(API-03)에 팝업 ${MANY_POPUPS_COUNT}개 (20개씩 나눠 줌)`,
+    handlers: [
+      http.get(POPUPS_URL, ({ request }) => replyPopupPage(MANY.summaries, request)),
+      // 여기서 만든 팝업만 답하고, 나머지는 기본 핸들러가 답한다
+      http.get(POPUP_URL, ({ params }) => (MANY.details[params.popupId]
+        ? replyPopupDetail(params.popupId, MANY.details)
+        : undefined)),
+    ],
+  },
+  'opening-soon': {
+    description: '서버 시각이 기기보다 3분 빠르고, 팝업 501이 서버 시각으로 30초 뒤 열림',
+    handlers: [
+      http.get(SERVER_TIME_URL, replyServerTime),
+      http.get(POPUPS_URL, OPENING_SOON.list),
+      http.get(POPUP_URL, OPENING_SOON.detail),
+    ],
+    serverOffsetMs: CLOCK_AHEAD_MS,
+  },
+  'my-reserved': {
+    description: '내 상태(API-06)가 RESERVATION_CONFIRMED (이미 예약함)',
+    handlers: [
+      http.get(MY_STATUS_URL, () => HttpResponse.json(
+        withServerTime(MY_STATUS_BODIES.RESERVATION_CONFIRMED),
+      )),
     ],
   },
 };
