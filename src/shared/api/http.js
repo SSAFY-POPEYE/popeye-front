@@ -49,11 +49,17 @@ const settings = {
   getAccessToken: () => null,
   /** @type {() => string|null} */
   getEntryToken: () => null,
+  /** @type {(error: ApiError) => void} */
+  onUnauthorized: () => {},
 };
 
 /**
- * 토큰을 꺼내는 함수를 꽂는다. 앱을 시작할 때 한 번 부른다 (2단계에서 로그인 정보와 연결).
- * @param {{ getAccessToken?: () => string|null, getEntryToken?: () => string|null }} options
+ * 토큰을 꺼내는 함수와 로그인 만료 처리를 꽂는다. 앱을 시작할 때 한 번 부른다 (app/authGuard.js).
+ * @param {{
+ *   getAccessToken?: () => string|null,
+ *   getEntryToken?: () => string|null,
+ *   onUnauthorized?: (error: ApiError) => void,
+ * }} options
  */
 export function configureHttp(options) {
   Object.assign(settings, options);
@@ -197,7 +203,7 @@ export async function request({
   const json = parseJson(text);
 
   if (!response.ok) {
-    throw new ApiError({
+    const error = new ApiError({
       kind: 'http',
       status: response.status,
       code: stringOrNull(json?.code),
@@ -206,6 +212,10 @@ export async function request({
       retryAfterMs: parseRetryAfter(response.headers.get('Retry-After')),
       ...failure,
     });
+    // 로그인이 필요한 API의 401은 로그인 만료다. 화면마다 처리하지 않고 여기 한 곳에서 알린다.
+    // 로그인(API-02)은 auth가 없어서 401 LOGIN_FAILED는 이 흐름을 타지 않는다 (04 9절)
+    if (auth && response.status === 401) settings.onUnauthorized(error);
+    throw error;
   }
 
   const data = json?.data ?? null;
