@@ -1,7 +1,7 @@
 # step-1 공통 기반 계획
 
 - 작성일: 2026-12-13
-- 상태: 완료 (커밋 전)
+- 상태: 완료 (커밋 13개, PR #1 `dev` ← `feat-shared-base` https://github.com/SSAFY-POPEYE/popeye-front/pull/1)
 - 브랜치: `feat-shared-base` (`dev`에서 분기. `dev`와 `main`은 같은 커밋 `3fede2c`)
 - 관련 문서: `docs/07-plan.md` 1단계·2절, `docs/04-resilience.md` 1~3·5·8·11~14절, `docs/03-api.md` 1~6절, `docs/02-screens.md` 3절·FN-11, `docs/05-design.md` 2~3절, 시안 artifact "뽀빠이(POP-EYE) 화면 디자인"
 
