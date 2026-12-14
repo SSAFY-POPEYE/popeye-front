@@ -1,6 +1,11 @@
 import { ref, toValue, watch } from 'vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
-import { API, getPopups } from '@/shared/api/endpoints.js';
+import {
+  API,
+  getMyStatus,
+  getPopup,
+  getPopups,
+} from '@/shared/api/endpoints.js';
 import { ApiError } from '@/shared/api/http.js';
 import { PAGE_SIZE } from '@/shared/config.js';
 
@@ -36,6 +41,31 @@ export const usePopupList = (page) => useQuery({
   queryFn: ({ signal }) => getPopups({ page: toValue(page) - 1, size: PAGE_SIZE }, { signal })
     .then(dataWithCode(API.POPUP_LIST, 'POPUP_LIST')),
   placeholderData: keepPreviousData,
+});
+
+/**
+ * API-04 팝업 상세. 탭으로 돌아올 때 다시 조회하지 않는다.
+ * 오픈 직전에 탭을 오가는 사람이 많아도 요청이 몰리지 않게 한다. 서버 시각만 다시 맞춘다.
+ * @param {import('vue').MaybeRefOrGetter<string>} popupId
+ */
+export const usePopupDetail = (popupId) => useQuery({
+  queryKey: ['popup', popupId],
+  queryFn: ({ signal }) => getPopup(toValue(popupId), { signal })
+    .then(dataWithCode(API.POPUP_DETAIL, 'POPUP_DETAIL')),
+  refetchOnWindowFocus: false,
+});
+
+/**
+ * API-06 이 팝업에서 내 상태. 팝업 상세에서는 "이미 예약함"을 알려고 한 번 부른다
+ * (06-open-questions C-9). 응답 전체({ code, data })를 돌려준다. 키는 대기 화면과 같다.
+ * @param {import('vue').MaybeRefOrGetter<string>} popupId
+ * @param {import('vue').MaybeRefOrGetter<boolean>} enabled 로그인했고 상세를 받았을 때만
+ */
+export const useMyStatusOnDetail = (popupId, enabled) => useQuery({
+  queryKey: ['me', popupId],
+  queryFn: ({ signal }) => getMyStatus(toValue(popupId), { signal }),
+  enabled,
+  refetchOnWindowFocus: false,
 });
 
 /**
