@@ -83,4 +83,4 @@ export const routes = [
     name: 'not-found',
     component: () => import('@/shared/ui/PageNotFound.vue'),
   },
-]
+];

@@ -1,6 +1,14 @@
 # 05. 디자인
 
-기준일 2026-12-13. 화면 시안(2026-12-08, 35장)에서 쓴 값을 옮겼다. 시안은 Claude 디자인 캔버스 "뽀빠이(POP-EYE) 화면 디자인"에 있다. Claude Code는 그 링크를 열 수 없으므로, 화면을 만들 때 필요한 시안은 서산이 스크린샷으로 `docs/design/`에 넣어 준다. 스크린샷이 없으면 이 문서의 토큰과 `02-screens.md`의 내용으로 만든다.
+기준일 2026-12-13. 화면 시안(2026-12-08, 35장)에서 쓴 값을 옮겼다. 시안은 Claude 디자인 캔버스 "뽀빠이(POP-EYE) 화면 디자인"에 있다.
+
+Claude Code는 claude-artifacts 커넥터로 시안 파일을 직접 읽는다. 화면을 만들기 전에 해당 시안을 먼저 읽고 색, 간격, 문구를 확인한다.
+
+- artifact slug: `bd37bb87-1253-4a46-b1a0-67f31f1110de`
+- 화면 파일: `project/<시안 이름>.dc.html`. 이름은 5절의 시안 목록과 같다 (예: `project/QueueUnstable.dc.html`)
+- 읽는 도구: `list_files`로 목록을 보고, `read_file`(slug, path)로 읽는다
+
+커넥터를 쓸 수 없는 환경이면 서산이 스크린샷을 `docs/design/`에 넣어 준다. 둘 다 없으면 이 문서의 토큰과 `02-screens.md`의 내용으로 만든다.
 
 ## 1. 방향
 
@@ -28,8 +36,13 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | `primary` | `#3182F6` | 주 버튼, 진행 막대 |
 | `primary-text` | `#1B64DA` | 링크, 안내 아이콘 (hover `#1957C2`) |
 | `primary-soft` | `#E8F3FF` | 안내 띠의 바탕 (테두리 `#C9E2FF`) |
-| `danger-text` | `#B42318` | 남은 자리가 적을 때, 입력 오류 |
-| `disabled` | `#E9ECF1` | 꺼진 버튼의 바탕 (글자 `#5A606C`) |
+| `danger-text` | `#B42318` | 남은 자리가 적을 때, 입력 오류. 오류 띠의 글자와 아이콘 |
+| `danger-soft` | `#FEF1F0` | 오류 띠의 바탕 (테두리 `danger-soft-border` `#F7C8C3`) |
+| `warning-text` | `#6B4A00` | 주의 띠의 글자와 아이콘, 연결이 불안정할 때의 갱신 문구 |
+| `warning-soft` | `#FFF6DB` | 주의 띠의 바탕 (테두리 `warning-soft-border` `#F2D98A`) |
+| `disabled` | `#E9ECF1` | 꺼진 버튼의 바탕 (글자 `#5A606C`). 진행 중 버튼도 같은 바탕에 `text` 글자 |
+
+`danger-soft`, `warning-*`는 시안(PopupDetailFailing, QueueUnstable, ReserveUnstable, LoginBusy)에서 옮겼다 (2026-12-13).
 
 주 버튼(`#3182F6` 바탕에 흰 글자)의 명도 대비는 약 3.7:1이다. 버튼 색을 더 진하게 할지는 아직 정하지 않았다 (`06-open-questions.md` D-3). 색을 토큰 한 곳에서만 쓰면 나중에 바꾸기 쉽다.
 
@@ -68,7 +81,7 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | --- | --- |
 | `AppHeader` | 높이 64px 이상, 좌우 여백 32px, 아래 테두리. 왼쪽에 로고 글자 "POP-EYE"(20px, 800), 오른쪽에 화면 맥락(팝업 이름)이나 메뉴 |
 | `BaseButton` | 높이 52px, 좌우 여백 24px, 모서리 10px, 16px 600. 상태: 기본, 진행 중(잠금 + 문구 + 도는 표시), 꺼짐(`disabled` 색, `cursor: not-allowed`). **누르는 순간 잠그는 동작을 이 컴포넌트가 돕는다** |
-| `NoticeBand` | 안내 띠. `role="status"`, 아이콘 + 제목(15px 600) + 설명(14px). 종류: 정보(파란 바탕), 주의, 오류. 장애 안내(FN-11)도 이것으로 보여준다 |
+| `NoticeBand` | 안내 띠. `role="status"`, 아이콘 + 제목(15px 600) + 설명(14px). 안쪽 여백 14px 16px, 모서리 12px. 종류: 정보(파란 바탕, 동그라미 i), 주의(노란 바탕, 도는 표시. 다시 시도하는 중), 오류(빨간 바탕, 삼각형. 30초 넘게 실패). 장애 안내(FN-11)도 이것으로 보여준다 |
 | `FieldError` | 입력 칸 아래의 오류 문구. `fieldErrors`의 `reason`을 그대로 보여준다 |
 | `TextField` | 라벨, 입력, 오류. 오류가 나도 입력한 값을 지우지 않는다 |
 | `StatCard` | 라벨(14px, `text-muted`) + 숫자(28px 700). 대기 화면의 "현재 입장 번호", "내 차례까지" |
