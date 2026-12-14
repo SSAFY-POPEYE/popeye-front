@@ -1,9 +1,9 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { getServerTime } from '@/shared/api/endpoints.js';
-import { MY_STATUS } from '@/shared/api/myStatus.js';
+import { MY_STATUS, resolveMyStatus } from '@/shared/api/myStatus.js';
 import { useAuthStore } from '@/shared/auth/authStore.js';
 import { loginLocation } from '@/shared/auth/redirect.js';
 import { formatDateTime, formatPeriod } from '@/shared/time/kst.js';
@@ -14,6 +14,7 @@ import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
+import { useJoinQueue } from '@/features/queue/useJoinQueue.js';
 import PopupBookingPanel from './PopupBookingPanel.vue';
 import PopupVisitSlots from './PopupVisitSlots.vue';
 import { useLoadFailed, useMyStatusOnDetail, usePopupDetail } from './popupQueries.js';
@@ -21,8 +22,13 @@ import { displayStatus } from './popupStatus.js';
 
 // FN-04 팝업 상세 (docs/02-screens.md). 로그인하지 않아도 볼 수 있다.
 // 시안 PopupDetail, PopupDetailOpen, PopupDetailGuest, PopupDetailReserved, NotFound.
+// "줄 서기"(FN-05)는 features/queue의 useJoinQueue로 보낸다.
+
+/** 줄 서기 뒤에도 이 화면에 남는 내 상태. 상자가 바뀐다 (이미 예약함, 시간 만료) */
+const STAY_CODES = ['RESERVATION_CONFIRMED', 'ENTRY_EXPIRED', 'NOT_QUEUED'];
 
 const route = useRoute();
+const router = useRouter();
 const popupId = computed(() => String(route.params.popupId));
 
 const { isLoggedIn } = storeToRefs(useAuthStore());
@@ -82,6 +88,34 @@ const reservationTo = computed(() => {
 });
 
 const loginTo = computed(() => loginLocation(route.fullPath));
+
+/** 예약 시간이 끝난 입장 권한이 있으면 그 번호표. 다시 줄 설 때 requeueFromTicketId로 보낸다 (A-8) */
+const expiredTicketId = computed(() => {
+  if (myStatus.value?.code !== 'ENTRY_EXPIRED') return null;
+  const { ticket, entry } = myStatus.value.data ?? {};
+  return ticket?.ticketId ?? entry?.ticketId ?? null;
+});
+
+const {
+  joining,
+  notice: joinNotice,
+  message: joinMessage,
+  join,
+  release,
+} = useJoinQueue(popupId);
+
+// 번호표를 받았거나 이미 있으면 대기 화면, 이미 입장했으면 예약 화면으로 간다.
+// 이미 예약했거나 시간이 끝났으면 이 화면에 남고 상자가 바뀐다
+const joinQueue = async () => {
+  const response = await join({ requeueFromTicketId: expiredTicketId.value ?? undefined });
+  if (!response) return;
+  const next = resolveMyStatus(response, popupId.value);
+  if (!next.known || STAY_CODES.includes(next.code)) {
+    release();
+    return;
+  }
+  router.push(next.location);
+};
 
 // 응답을 기다리는 동안 다시 눌러도 요청을 새로 보내지 않고 기다리던 요청을 쓴다
 const retry = () => {
@@ -157,6 +191,11 @@ const retry = () => {
         :is-logged-in="isLoggedIn"
         :reservation-to="reservationTo"
         :login-to="loginTo"
+        :joining="joining"
+        :join-notice="joinNotice"
+        :join-message="joinMessage"
+        :expired="expiredTicketId !== null"
+        @join="joinQueue"
       />
     </div>
 
