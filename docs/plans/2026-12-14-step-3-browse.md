@@ -1,7 +1,7 @@
 # step-3 둘러보기 계획 (FN-03 팝업 목록, FN-04 팝업 상세)
 
 - 작성일: 2026-12-14
-- 상태: 진행 중
+- 상태: 완료 (커밋과 PR 전)
 - 브랜치: `feat-popup` (`dev`에서 분기. 로컬 `dev`는 원격 `b728fd5`(PR #4 합친 뒤)로 빨리 감기한 다음 분기)
 - 관련 문서: `docs/02-screens.md` FN-03·FN-04, 4절 / `docs/03-api.md` API-03·04·05·06 / `docs/04-resilience.md` 1·5·10·12절 / `docs/05-design.md` 3·4절 / `docs/06-open-questions.md` A-10, C-6, C-9 / 시안 Main, ListEmpty, ListFailed, PopupDetail, PopupDetailOpen, PopupDetailGuest, PopupDetailReserved, NotFound
 
@@ -91,13 +91,13 @@
 
 ## 구현 순서
 
-- [ ] 1. 로컬 `dev`를 `origin/dev`로 빨리 감기, `feat-popup` 만들기, 이 계획을 `docs/plans/2026-12-14-step-3-browse.md`로 저장
-- [ ] 2. `config.js`, `kst.js`, `useServerNow.js`, `signupForm.js`의 `kstDate`
-- [ ] 3. `AppIcon` 아이콘, `StatusBadge`, `EmptyState`, `ButtonLink`, `PageNav`
-- [ ] 4. MSW 예시, 핸들러, 시나리오
-- [ ] 5. 팝업 목록 (`popupStatus.js`, `popupQueries.js`의 목록 부분, `PopupCard`, `PopupListPage`)
-- [ ] 6. 팝업 상세 (`popupQueries.js`의 상세 부분, `PopupVisitSlots`, `PopupBookingPanel`, `PopupDetailPage`)
-- [ ] 7. 검증 (아래), 06 F와 05-design 기록, 계획 문서 상태 갱신
+- [x] 1. 로컬 `dev`를 `origin/dev`로 빨리 감기, `feat-popup` 만들기, 이 계획을 `docs/plans/2026-12-14-step-3-browse.md`로 저장
+- [x] 2. `config.js`, `kst.js`, `useServerNow.js`, `signupForm.js`의 `kstDate`
+- [x] 3. `AppIcon` 아이콘, `StatusBadge`, `EmptyState`, `ButtonLink`, `PageNav`
+- [x] 4. MSW 예시, 핸들러, 시나리오
+- [x] 5. 팝업 목록 (`popupStatus.js`, `popupQueries.js`의 목록 부분, `PopupCard`, `PopupListPage`)
+- [x] 6. 팝업 상세 (`popupQueries.js`의 상세 부분, `PopupVisitSlots`, `PopupBookingPanel`, `PopupDetailPage`)
+- [x] 7. 검증 (아래), 06 F와 05-design 기록, 계획 문서 상태 갱신
 
 ## 커밋 단위
 
@@ -126,7 +126,7 @@
   9. 기준선 수치: 상세를 열 때의 요청 수(API-04, 05, 로그인 시 06). 시안 Main, ListEmpty, ListFailed, PopupDetail, PopupDetailOpen, PopupDetailGuest, PopupDetailReserved, NotFound와 스크린샷으로 비교.
 - 측정 못 할 수 있는 것: 실제 오프라인.
 
-## 명세에 없어서 정한 것, 질문 (06 F에 기록)
+## 명세에 없어서 정한 것, 질문 (06 F-22~F-30에 기록)
 
 1. 남은 시간이 24시간 이상이면 "6일 23:59:59"처럼 일을 붙인다. 시안은 24시간 안의 "00:14:36"만 있다.
 2. 버튼 문구는 명세대로 "14:00에 열려요"(시각만). 날짜는 바로 위 문장 "12.15(화) 14:00에 열려요. …"(시안)에 있다.
@@ -139,4 +139,30 @@
 
 ## 변경 기록
 
-(승인 뒤 달라진 점)
+- 2026-12-14 `PageNav`의 링크를 `RouterLink`의 `custom` 모드로 그린다. `RouterLink`는 쿼리를 보지 않고 경로가 같으면 `aria-current="page"`를 붙여서, 이전·다음 링크에도 붙었다.
+- 2026-12-14 `popupQueries.js`에 `useLoadFailed`를 더했다. vue-query가 다시 조회를 시작하면 실패 상태를 지워, "다시 시도"를 누르면 응답이 올 때까지(시간 초과면 10초) 빈 화면이 됐다. 다시 시도는 `refetch({ cancelRefetch: false })`로 바꿔 여러 번 눌러도 요청이 한 건만 간다.
+- 2026-12-14 상세는 `popupId`가 바뀔 때마다 서버 시각을 맞춘다. 상세에서 다른 상세로 옮기면 라우터가 같은 화면을 다시 써서 들어올 때 맞추기가 돌지 않았다.
+- 2026-12-14 `useServerNow`는 탭으로 돌아오면 서버 시각 맞추기가 끝난 뒤 한 번 더 읽는다 (`serverClock.sync`가 진행 중인 작업을 돌려주므로 요청은 늘지 않는다). 전에는 다음 1초 틱(1.36초 뒤)에야 바뀌었다. 이 때문에 `useServerNow.js`가 `endpoints.js`의 `getServerTime`을 가져온다.
+- 2026-12-14 목록에서 쪽을 옮기면 맨 위로 올린다 (`PopupListPage`).
+- 2026-12-14 `scenarios.js`의 기존 `server-time-ahead`가 새 상수(`SERVER_TIME_URL`, `CLOCK_AHEAD_MS`)를 쓰게 바꿨다. 동작은 같다.
+
+## 검증 결과
+
+- `npm run lint` 통과, `npm run test` 6개 파일 60개 통과 (새 테스트 없음), `npm run build` 통과
+- 빌드 gzip: `index.html` 0.26 kB, 처음 받는 JS 56.09 kB (2단계 55.28 kB, +0.81 kB), CSS 4.00 kB (2단계 3.62 kB, +0.38 kB). 목록 조각 2.20 kB, 상세 조각 3.59 kB, 둘이 함께 쓰는 조각 `popupQueries` 4.31 kB(vue-query의 조회 코드가 처음 묶임)와 `kst` 0.55 kB. 빌드 결과에 MSW 코드 없음
+- 브라우저: 내장 브라우저에서 MSW 서비스 워커는 이번에도 등록되지 않았다 (12-14 2단계와 같은 404). 그래서 페이지의 `fetch`를 확인하는 동안만 바꿔, 실제 MSW 핸들러와 시나리오(`msw`의 `getResponse`)가 답하게 해서 확인했다. 커밋하지 않았고 끝난 뒤 페이지를 새로 열어 지웠다.
+  - 목록: 카드 5개가 오픈 시각 순서(503 매진, 502 예약 중, 504·505·501 예약 예정), 예약 예정에만 "12.15(화) 14:00 오픈". 시안 Main과 같은 모양
+  - `many-popups`: 3쪽, "다음 페이지"로 2쪽(요청 `page=1&size=20`), 맨 위로 이동, 3쪽 5개와 꺼진 "다음 페이지", `?page=abc`는 1쪽, 뒤로 가기로 1쪽. `aria-current`는 지금 쪽에만
+  - 다음 쪽을 받는 동안(응답 없음) 보던 20개가 남고 `aria-busy`, 10초 뒤 "목록을 불러오지 못했어요"
+  - `network-down`·실제 서버 404: "목록을 불러오지 못했어요"와 다시 시도. 다시 시도를 세 번 눌러도 요청 1건, 응답을 기다리는 동안 안내가 남고 버튼이 잠김(`disabled`, `aria-busy`). 성공하면 목록
+  - `list-empty`: "지금 예약할 수 있는 팝업이 없어요"
+  - 상세(로그아웃, 504): 시안 PopupDetail과 같은 모양. 남은 시간이 1초마다 줄어듦(14:59:37 → 14:59:35), "로그인" → `/login?redirect=/popups/504`, 날짜 버튼을 바꾸면 칩이 바뀜(`aria-pressed`). 501은 "5일 14:59:34"와 "14:00에 열려요". 요청은 API-04, API-05 두 건(API-06 없음)
+  - `opening-soon`: 기기 시계라면 208초가 남았을 때 화면은 "00:00:29". 0초에 새로고침 없이 "로그인하고 줄 서기"(→ `/login?redirect=/popups/501`)로 바뀜. 기다린 31초 동안 요청 0건
+  - 탭 복귀(`visibilitychange`를 페이지 안에서 흉내 냄. 내장 브라우저 창이 가려져 실제 탭 전환으로는 이벤트가 오지 않았다): 가려진 동안 서버 시각이 3분 앞서게 바꾸고 돌아오자 1ms에 API-05 한 건, 33ms에 남은 시간이 3분 줄어든 값으로 바뀜
+  - 로그인(응답 예시의 로그인 데이터를 저장소에 넣어 흉내 냄): 502에서 "줄 서기"(번호표 아이콘)와 "번호표는 한 사람에 한 장이에요.", API-06에 `Authorization`이 실림. `my-reserved`: "이미 예약한 팝업이에요"와 "내 예약 보기" → `/reservations/10001/complete`
+  - 매진(503): "매진" 표시, "줄 서기" 버튼이 켜져 있음
+  - `/popups/999`(로그인 상태): "찾을 수 없는 팝업이에요"와 "팝업 목록으로", API-06을 부르지 않음
+  - 상세 `busy`: "팝업 정보를 불러오지 못했어요"와 다시 시도. API-04는 한 번만 보내고(화면 조회), API-05는 조용히 다시 맞춤. 다시 시도로 회복
+  - 계산된 값이 시안과 같음: 상태 표시 28px·13px·`#E8F3FF`/`#1B64DA`, 상자 패딩 28px·모서리 16px, 상세 제목 34px 700, 고른 날짜 44px `#16181D`, 시간 칩 40px·모서리 8px, 줄 서기 버튼 52px `#3182F6`
+- 기준선 수치: 팝업 상세를 열 때 요청 수는 로그아웃 2건(API-04, 05), 로그인 3건(API-04, 05, 06). 대기 화면까지의 요청 수와 대기 중 1분 요청 수는 측정 안 함 (4단계)
+- 측정 안 함: 실제 오프라인, 실제 탭 전환(흉내 냄), MSW를 켠 상태의 화면 확인(서비스 워커 등록 실패), 시안 PopupDetailReserved·NotFound와의 스크린샷 비교(글자와 링크만 확인)
