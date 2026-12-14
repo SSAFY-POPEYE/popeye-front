@@ -41,16 +41,16 @@ export const SIGNUP_FIELDS = Object.freeze([
  * @param {number} serverNowMs serverClock.now()
  * @returns {string} 2026-12-14
  */
-export function kstDate(serverNowMs) {
+export const kstDate = (serverNowMs) => {
   return new Date(serverNowMs + KST_OFFSET_MS).toISOString().slice(0, 10);
-}
+};
 
 /**
  * 생년월일 입력을 2001-01-01 모양으로 바꾼다. 없는 날짜(2월 30일)나 다른 모양이면 null.
  * @param {string} text
  * @returns {string|null}
  */
-export function parseBirthDate(text) {
+export const parseBirthDate = (text) => {
   const match = BIRTH_DATE_PATTERN.exec(text.trim());
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
@@ -59,7 +59,7 @@ export function parseBirthDate(text) {
     && date.getUTCMonth() === month - 1
     && date.getUTCDate() === day;
   return valid ? date.toISOString().slice(0, 10) : null;
-}
+};
 
 // 칸마다 틀렸으면 문구, 맞으면 ''. 문구는 시안 SignupError와 같은 말투다 (06-open-questions F)
 const RULES = {
@@ -93,19 +93,19 @@ const RULES = {
  * @param {string} today kstDate()의 값
  * @returns {Partial<Record<string, string>>}
  */
-export function validateSignup(form, today) {
+export const validateSignup = (form, today) => {
   return SIGNUP_FIELDS.reduce((errors, field) => {
     const message = RULES[field](form, today);
     return message ? { ...errors, [field]: message } : errors;
   }, {});
-}
+};
 
 /**
  * API-01에 보낼 본문. validateSignup을 통과한 값만 넘긴다.
  * @param {SignupForm} form
  * @returns {import('@/shared/api/endpoints.js').SignupBody}
  */
-export function toSignupBody(form) {
+export const toSignupBody = (form) => {
   return {
     email: form.email.trim(),
     password: form.password,
@@ -114,4 +114,4 @@ export function toSignupBody(form) {
     gender: form.gender,
     phone: form.phone,
   };
-}
+};

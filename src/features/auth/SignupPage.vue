@@ -86,23 +86,23 @@ const uncertainLoginLink = computed(() => ({
 const inFlight = { controller: null };
 onBeforeUnmount(() => inFlight.controller?.abort());
 
-function focusField(field) {
+const focusField = (field) => {
   document.getElementById(`signup-${field}`)?.focus();
-}
+};
 
 // 고른 성별은 진한 바탕(시안에 없어 날짜 버튼 모양을 따름). 오류가 있으면 빨간 테두리
-function genderClass(value) {
+const genderClass = (value) => {
   if (form.gender === value) return 'border-text bg-text text-white';
   if (errors.gender) return 'border-danger-border bg-surface text-text';
   return 'border-border-strong bg-surface text-text';
-}
+};
 
 // 서버가 처리했는지 알 수 없는 실패. 503은 처리 전에 거절한 것이라 자동으로 다시 보냈다
 const isUncertain = (error) => error?.kind === 'timeout'
   || error?.kind === 'network'
   || (error?.kind === 'http' && error.status >= 500);
 
-function showFieldErrors(fieldErrors) {
+const showFieldErrors = (fieldErrors) => {
   const isField = ({ field }) => Object.hasOwn(errors, field);
   fieldErrors.filter(isField).forEach(({ field, reason }) => {
     errors[field] = reason;
@@ -111,9 +111,9 @@ function showFieldErrors(fieldErrors) {
   if (rest.length > 0 || fieldErrors.length === 0) {
     failureMessage.value = rest.map(({ reason }) => reason).join(' ') || UNKNOWN_ERROR_MESSAGE;
   }
-}
+};
 
-function showError(error, email) {
+const showError = (error, email) => {
   if (isUncertain(error)) {
     uncertainEmail.value = email;
     showUncertain.value = true;
@@ -138,9 +138,9 @@ function showError(error, email) {
     return;
   }
   failureMessage.value = UNKNOWN_ERROR_MESSAGE;
-}
+};
 
-async function submit() {
+const submit = async () => {
   if (busy.value) return;
   failureMessage.value = '';
   showUncertain.value = false;
@@ -187,7 +187,7 @@ async function submit() {
     busy.value = false;
     showError(error, body.email);
   }
-}
+};
 </script>
 
 <template>

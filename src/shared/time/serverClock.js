@@ -9,10 +9,10 @@ import { REQUEST_TYPE, isRetryableFor, retryUntilDone } from '@/shared/api/retry
  * @param {() => number} [deps.perfNow] 단조 시계
  * @param {() => number} [deps.deviceNow] 기기 시계. 서버 시각을 한 번도 받지 못했을 때만 쓴다
  */
-export function createServerClock({
+export const createServerClock = ({
   perfNow = () => performance.now(),
   deviceNow = () => Date.now(),
-} = {}) {
+} = {}) => {
   /** @type {{ serverMs: number, perf: number } | null} */
   let base = null;
   /** @type {Promise<void> | null} */
@@ -91,7 +91,7 @@ export function createServerClock({
     sync,
     startAutoSync,
   };
-}
+};
 
 /** 앱 전체가 쓰는 서버 시계. 화면 코드는 Date.now() 대신 serverClock.now()를 쓴다. */
 export const serverClock = createServerClock();

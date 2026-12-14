@@ -114,6 +114,7 @@ Airbnb와 다르게 두는 것 (이 저장소 기준이 우선한다):
 
 - named export만 쓴다. `.vue` 컴포넌트와 `*.config.js`만 예외다.
 - import 경로에 확장자(`.js`, `.vue`)를 적는다.
+- 함수는 화살표 함수를 `const`에 담아 쓴다 (`const f = () => {};`). `function` 선언을 쓰지 않는다. 클래스와 객체 메서드 축약형은 예외다. `const`는 호이스팅되지 않으므로 모듈을 읽을 때 부르는 함수는 부르는 곳보다 위에 둔다.
 
 `.vue` 파일은 Vue 공식 스타일 가이드를 따른다. `eslint-plugin-vue`의 `flat/recommended`가 검사한다.
 

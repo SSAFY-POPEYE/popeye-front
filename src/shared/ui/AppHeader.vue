@@ -30,11 +30,11 @@ const signupTo = computed(() => {
 });
 
 // 로그아웃 API는 없다. 토큰과 이전 회원의 조회 결과를 지우고 팝업 목록으로 간다 (06 C-1)
-function logout() {
+const logout = () => {
   auth.signOut();
   queryClient.clear();
   router.replace({ name: 'popup-list' });
-}
+};
 
 const NAV_LINK_CLASS = [
   'inline-flex min-h-11 items-center rounded-lg px-3',

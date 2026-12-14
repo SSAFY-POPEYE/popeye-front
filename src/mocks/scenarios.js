@@ -23,14 +23,14 @@ const busyHtml = () => new HttpResponse(BUSY_HTML, {
  * @param {number} times
  * @param {() => Response | Promise<Response>} fail
  */
-function failTimes(times, fail) {
+const failTimes = (times, fail) => {
   const state = { count: 0 };
   return () => {
     if (state.count >= times) return undefined;
     state.count += 1;
     return fail();
   };
-}
+};
 
 /**
  * @typedef {Object} Scenario
@@ -132,7 +132,7 @@ export const SCENARIOS = {
  * @param {string} [search]
  * @returns {(Scenario & { name: string }) | null}
  */
-export function selectScenario(search = window.location.search) {
+export const selectScenario = (search = window.location.search) => {
   const requested = new URLSearchParams(search).get('mock');
   if (requested === 'off') sessionStorage.removeItem(STORAGE_KEY);
   if (requested && requested !== 'off') sessionStorage.setItem(STORAGE_KEY, requested);
@@ -145,4 +145,4 @@ export function selectScenario(search = window.location.search) {
     return null;
   }
   return { name, ...SCENARIOS[name] };
-}
+};

@@ -13,22 +13,22 @@ const url = (path) => `${API_BASE}${path}`;
 const mockClock = { offsetMs: 0 };
 
 /** @param {number} offsetMs */
-export function setMockClockOffset(offsetMs) {
+export const setMockClockOffset = (offsetMs) => {
   mockClock.offsetMs = offsetMs;
-}
+};
 
 /** 가짜 서버의 지금 시각을 '2026-12-13T17:45:00.123+09:00' 모양으로 */
-export function mockServerTime() {
+export const mockServerTime = () => {
   const kst = new Date(Date.now() + mockClock.offsetMs + 9 * 60 * 60 * 1000);
   return `${kst.toISOString().slice(0, 23)}+09:00`;
-}
+};
 
 // 예시의 serverTime은 2026-12-20으로 고정돼 있다. 그대로 주면 서버 시계가 그날로 맞춰지므로
 // 지금 시각으로 바꿔 준다
-function withServerTime(body) {
+const withServerTime = (body) => {
   if (typeof body.data?.serverTime !== 'string') return body;
   return { ...body, data: { ...body.data, serverTime: mockServerTime() } };
-}
+};
 
 const reply = (apiId) => () => HttpResponse.json(
   withServerTime(SUCCESS[apiId].body),

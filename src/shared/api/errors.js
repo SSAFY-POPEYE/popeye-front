@@ -106,7 +106,7 @@ export const UNKNOWN_ERROR_MESSAGE = '처리하지 못했어요';
  * @param {{ inFlow?: boolean }} [options] 대기·예약 흐름 안에서 받았는가
  * @returns {ResolvedError}
  */
-export function resolveError(error, { inFlow = false } = {}) {
+export const resolveError = (error, { inFlow = false } = {}) => {
   // 시간 초과와 네트워크 끊김은 에러 화면이 아니다 (CLAUDE.md 규칙 4)
   if (error?.kind === 'timeout' || error?.kind === 'network') {
     return {
@@ -144,4 +144,4 @@ export function resolveError(error, { inFlow = false } = {}) {
     message: inFlow ? null : UNKNOWN_ERROR_MESSAGE,
     known: false,
   };
-}
+};

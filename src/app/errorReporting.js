@@ -40,11 +40,11 @@ const RENDER_ERROR_TEXTS = new Set([
   'mounted hook',
 ]);
 
-function isRenderError(info) {
+const isRenderError = (info) => {
   if (typeof info !== 'string') return false;
   const match = info.match(/#runtime-(\w+)$/);
   return match ? RENDER_ERROR_CODES.has(match[1]) : RENDER_ERROR_TEXTS.has(info);
-}
+};
 
 const CHUNK_LOAD_ERROR = /dynamically imported module|Importing a module script failed/i;
 
@@ -62,30 +62,30 @@ const scrub = (text) => SCRUB_RULES.reduce(
   text,
 );
 
-function messageOf(error) {
+const messageOf = (error) => {
   if (error instanceof Error) return error.message || error.name;
   if (typeof error === 'string') return error;
   return '알 수 없는 오류';
-}
+};
 
 // API 실패(ApiError)와 사용자가 멈춘 요청은 화면 오류가 아니다. 각 기능이 안내한다
-function isIgnored(error) {
+const isIgnored = (error) => {
   return error instanceof ApiError || error?.name === 'AbortError';
-}
+};
 
 // 세션 안에서 같은 오류는 한 번만 보낸다
 const SENT_KEY = 'popeye.clientErrors';
 const sentInMemory = new Set();
 
-function readSent() {
+const readSent = () => {
   try {
     return JSON.parse(sessionStorage.getItem(SENT_KEY) ?? '[]');
   } catch {
     return [];
   }
-}
+};
 
-function markSent(key) {
+const markSent = (key) => {
   if (sentInMemory.has(key) || readSent().includes(key)) return false;
   sentInMemory.add(key);
   try {
@@ -94,14 +94,14 @@ function markSent(key) {
     // 저장소를 쓸 수 없으면 메모리에만 남긴다
   }
   return true;
-}
+};
 
 /**
  * 오류를 API-18로 보낸다. 전송 실패는 무시한다. 다시 보내지 않고, 실패를 또 로그로 만들지 않는다.
  * @param {string} errorType ERROR_TYPE의 값
  * @param {unknown} error
  */
-function report(errorType, error) {
+const report = (errorType, error) => {
   if (isIgnored(error)) return;
   const message = scrub(messageOf(error)).slice(0, CLIENT_ERROR_MESSAGE_MAX);
   if (!markSent(`${errorType}|${message}`)) return;
@@ -122,13 +122,13 @@ function report(errorType, error) {
     ...(appVersion ? { appVersion } : {}),
   };
   reportClientError(body).catch(() => {});
-}
+};
 
 /**
  * 전역 오류를 잡는다. 앱을 mount하기 전에 한 번 부른다.
  * @param {{ app: import('vue').App, router: import('vue-router').Router }} deps
  */
-export function installErrorReporting({ app, router }) {
+export const installErrorReporting = ({ app, router }) => {
   // 매개변수의 속성을 고치지만, Vue가 정한 설정 방법이라 그대로 쓴다
   app.config.errorHandler = (error, instance, info) => {
     const renderError = isRenderError(info);
@@ -161,4 +161,4 @@ export function installErrorReporting({ app, router }) {
   window.addEventListener('unhandledrejection', (event) => {
     report(ERROR_TYPE.SCRIPT, event.reason);
   });
-}
+};

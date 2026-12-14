@@ -64,10 +64,10 @@ const stateClass = computed(() => {
   return STATE_CLASS[props.variant];
 });
 
-function onClick(event) {
+const onClick = (event) => {
   if (locked.value) return;
   emit('click', event);
-}
+};
 </script>
 
 <template>
