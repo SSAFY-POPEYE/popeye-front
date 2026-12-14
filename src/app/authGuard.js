@@ -1,0 +1,39 @@
+import { configureHttp } from '@/shared/api/http.js';
+import { useAuthStore } from '@/shared/auth/authStore.js';
+import { loginLocation, safeRedirect } from '@/shared/auth/redirect.js';
+
+// 로그인 정보를 http.js와 라우터에 연결한다 (docs/04-resilience.md 9절).
+// 라우터의 첫 이동보다 먼저 가드를 걸어야 해서 app.use(router) 전에 부른다.
+
+/**
+ * @param {Object} options
+ * @param {import('vue-router').Router} options.router
+ * @param {import('@tanstack/vue-query').QueryClient} options.queryClient
+ * @param {import('pinia').Pinia} options.pinia
+ */
+export function installAuth({ router, queryClient, pinia }) {
+  const auth = useAuthStore(pinia);
+
+  configureHttp({
+    getAccessToken: () => auth.accessToken,
+    // 로그인이 필요한 API가 401을 주면 토큰과 이전 회원의 조회 결과를 지우고 로그인 화면으로 보낸다.
+    // 로그인하면 보던 화면으로 돌아온다. 번호표는 서버에 그대로 있다.
+    // 여러 요청이 한꺼번에 401을 받아도 이미 로그인 화면이면 다시 옮기지 않는다.
+    onUnauthorized: () => {
+      auth.signOut();
+      queryClient.clear();
+      const current = router.currentRoute.value;
+      if (current.name === 'login') return;
+      router.replace(loginLocation(current.fullPath));
+    },
+  });
+
+  router.beforeEach((to) => {
+    if (to.meta.requiresAuth && !auth.isLoggedIn) return loginLocation(to.fullPath);
+    // 로그인한 사용자가 로그인·가입 화면에 오면 돌아갈 곳이나 팝업 목록으로 보낸다
+    if (to.meta.guestOnly && auth.isLoggedIn) {
+      return safeRedirect(to.query.redirect) ?? { name: 'popup-list' };
+    }
+    return true;
+  });
+}

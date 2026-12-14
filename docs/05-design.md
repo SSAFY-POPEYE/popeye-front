@@ -37,6 +37,7 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | `primary-text` | `#1B64DA` | 링크, 안내 아이콘 (hover `#1957C2`) |
 | `primary-soft` | `#E8F3FF` | 안내 띠의 바탕 (테두리 `#C9E2FF`) |
 | `danger-text` | `#B42318` | 남은 자리가 적을 때, 입력 오류. 오류 띠의 글자와 아이콘 |
+| `danger-border` | `#D92D20` | 틀린 입력 칸의 테두리 (시안 SignupError, 2026-12-14) |
 | `danger-soft` | `#FEF1F0` | 오류 띠의 바탕 (테두리 `danger-soft-border` `#F7C8C3`) |
 | `warning-text` | `#6B4A00` | 주의 띠의 글자와 아이콘, 연결이 불안정할 때의 갱신 문구 |
 | `warning-soft` | `#FFF6DB` | 주의 띠의 바탕 (테두리 `warning-soft-border` `#F2D98A`) |
@@ -81,7 +82,7 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | --- | --- |
 | `AppHeader` | 높이 64px 이상, 좌우 여백 32px, 아래 테두리. 왼쪽에 로고 글자 "POP-EYE"(20px, 800), 오른쪽에 화면 맥락(팝업 이름)이나 메뉴 |
 | `BaseButton` | 높이 52px, 좌우 여백 24px, 모서리 10px, 16px 600. 상태: 기본, 진행 중(잠금 + 문구 + 도는 표시), 꺼짐(`disabled` 색, `cursor: not-allowed`). **누르는 순간 잠그는 동작을 이 컴포넌트가 돕는다** |
-| `NoticeBand` | 안내 띠. `role="status"`, 아이콘 + 제목(15px 600) + 설명(14px). 안쪽 여백 14px 16px, 모서리 12px. 종류: 정보(파란 바탕, 동그라미 i), 주의(노란 바탕, 도는 표시. 다시 시도하는 중), 오류(빨간 바탕, 삼각형. 30초 넘게 실패). 장애 안내(FN-11)도 이것으로 보여준다 |
+| `NoticeBand` | 안내 띠. `role="status"`, 아이콘 + 제목(15px 600) + 설명(14px). 안쪽 여백 14px 16px, 모서리 12px. 종류: 정보(파란 바탕, 동그라미 i), 완료(`surface-sub` 바탕, `border` 테두리, 파란 체크. 시안 Login의 가입 직후), 주의(노란 바탕, 도는 표시. 다시 시도하는 중), 오류(빨간 바탕, 삼각형. 30초 넘게 실패). 장애 안내(FN-11)도 이것으로 보여준다 |
 | `FieldError` | 입력 칸 아래의 오류 문구. `fieldErrors`의 `reason`을 그대로 보여준다 |
 | `TextField` | 라벨, 입력, 오류. 오류가 나도 입력한 값을 지우지 않는다 |
 | `StatCard` | 라벨(14px, `text-muted`) + 숫자(28px 700). 대기 화면의 "현재 입장 번호", "내 차례까지" |

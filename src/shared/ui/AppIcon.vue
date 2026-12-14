@@ -4,7 +4,7 @@ defineProps({
   name: {
     type: String,
     required: true,
-    validator: (value) => ['info', 'warning', 'spinner', 'refresh'].includes(value),
+    validator: (value) => ['info', 'warning', 'spinner', 'refresh', 'check'].includes(value),
   },
   size: {
     type: Number,
@@ -42,6 +42,10 @@ defineProps({
     <path
       v-else-if="name === 'spinner'"
       d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"
+    />
+    <path
+      v-else-if="name === 'check'"
+      d="M5 12.5l4.5 4.5L19 7.5"
     />
     <path
       v-else

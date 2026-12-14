@@ -7,7 +7,10 @@ export const ERROR_ACTION = Object.freeze({
   SHOW_FIELD_ERRORS: 'show-field-errors',
   /** 보던 화면 위에 message(명세 문구)를 보여준다 */
   SHOW_MESSAGE: 'show-message',
-  /** 토큰을 지우고 로그인 화면으로. 로그인하면 보던 화면으로 돌아온다 (2단계) */
+  /**
+   * 토큰을 지우고 로그인 화면으로. 로그인하면 보던 화면으로 돌아온다.
+   * 이동은 http.js의 onUnauthorized(app/authGuard.js)가 이미 했다. 기능은 따로 할 일이 없다
+   */
   GO_LOGIN: 'go-login',
   /** 팝업 상세로 보낸다 */
   GO_POPUP_DETAIL: 'go-popup-detail',
