@@ -10,17 +10,19 @@ import {
 } from './fixtures/responses.js';
 import {
   API_BASE,
+  mockNowMs,
   mockServerTime,
   replyPopupDetail,
   replyPopupPage,
   replyServerTime,
   withServerTime,
 } from './handlers.js';
+import { resetQueueModel, seedMissedTicket } from './queueModel.js';
 
 // 실패를 일부러 만드는 시나리오 (docs/04-resilience.md 14절, 06-open-questions D-7).
 // 주소에 ?mock=이름을 붙여 고른다. 고른 시나리오는 탭을 닫을 때까지 유지되고, ?mock=off로 끈다.
 // 시나리오 핸들러는 기본 핸들러보다 먼저 답한다. 실제 서버로 옮긴 API에도 답한다.
-// 기능별 시나리오(API-07이 503을 세 번 준 뒤 성공 등)는 그 기능 단계에서 추가한다.
+// 시나리오가 답하지 않은 요청은 기본 핸들러(움직이는 대기열 등)가 답한다.
 
 const STORAGE_KEY = 'popeye.mock';
 const EVERY_API = `${API_BASE}/*`;
@@ -30,10 +32,21 @@ const SERVER_TIME_URL = `${API_BASE}/server-time`;
 const POPUPS_URL = `${API_BASE}/popups`;
 const POPUP_URL = `${API_BASE}/popups/:popupId`;
 const MY_STATUS_URL = `${API_BASE}/popups/:popupId/me`;
+const TICKETS_URL = `${API_BASE}/popups/:popupId/queue/tickets`;
+const QUEUE_STATUS_URL = `${API_BASE}/popups/:popupId/queue/status`;
+const ENTRY_URL = `${API_BASE}/popups/:popupId/entry`;
 
 const MANY_POPUPS_COUNT = 45;
 const OPENING_SOON_MS = 30 * 1000;
 const CLOCK_AHEAD_MS = 3 * 60 * 1000;
+const TICKET_DOWN_MS = 40 * 1000;
+const FLAKY_EVERY = 5;
+// turn-missed 시나리오의 팝업. 예약 중인 팝업이라 상세에서 바로 줄을 설 수 있다
+const OPEN_POPUP_ID = '502';
+
+/** 앞단이 정상 응답을 받지 못했을 때의 HTML 본문 */
+const BAD_GATEWAY_HTML = '<html><head><title>502 Bad Gateway</title></head>'
+  + '<body><h1>502 Bad Gateway</h1></body></html>';
 
 const busyHtml = () => new HttpResponse(BUSY_HTML, {
   status: 503,
@@ -92,11 +105,85 @@ const openingSoon = () => {
 const MANY = manyPopups();
 const OPENING_SOON = openingSoon();
 
+const badGatewayHtml = () => new HttpResponse(BAD_GATEWAY_HTML, {
+  status: 502,
+  headers: { 'Content-Type': 'text/html' },
+});
+
+const failJson = (status, code, message) => () => HttpResponse.json(
+  errorBody(code, { message }),
+  { status },
+);
+
+/**
+ * 처음 요청한 때부터 ms 동안 fail로 답하고, 그 뒤로는 답하지 않는다.
+ * @param {number} ms
+ * @param {() => Response | Promise<Response>} fail
+ */
+const failFor = (ms, fail) => {
+  const state = { firstAt: null };
+  return () => {
+    state.firstAt ??= Date.now();
+    return Date.now() - state.firstAt < ms ? fail() : undefined;
+  };
+};
+
+/**
+ * n번째 요청마다 fail로 답한다.
+ * @param {number} n
+ * @param {() => Response | Promise<Response>} fail
+ */
+const failEvery = (n, fail) => {
+  const state = { count: 0 };
+  return () => {
+    state.count += 1;
+    return state.count % n === 0 ? fail() : undefined;
+  };
+};
+
+// entry-expired: 다시 줄 서기(requeueFromTicketId)를 받은 뒤로는 움직이는 대기열이 답한다
+const entryExpired = () => {
+  const state = { requeued: false };
+  return {
+    myStatus: () => (state.requeued
+      ? undefined
+      : HttpResponse.json(withServerTime(MY_STATUS_BODIES.ENTRY_EXPIRED))),
+    ticket: async ({ request }) => {
+      const body = await request.clone().json().catch(() => ({}));
+      if (body.requeueFromTicketId) {
+        state.requeued = true;
+        return undefined;
+      }
+      return failJson(403, 'ENTRY_EXPIRED', '예약 시간이 끝났어요.')();
+    },
+  };
+};
+
+const ENTRY_EXPIRED = entryExpired();
+
+// already-reserved: 줄 서기(API-07)를 누르기 전에는 번호표가 없다가, 누르면 이미 예약한 상태가 된다.
+// 상세에 들어올 때의 API-06에서 예약을 먼저 알면 API-07의 409를 확인할 수 없어서다
+const alreadyReserved = () => {
+  const state = { tried: false };
+  return {
+    myStatus: () => HttpResponse.json(withServerTime(
+      state.tried ? MY_STATUS_BODIES.RESERVATION_CONFIRMED : MY_STATUS_BODIES.NOT_QUEUED,
+    )),
+    ticket: () => {
+      state.tried = true;
+      return failJson(409, 'ALREADY_RESERVED', '이미 예약했어요.')();
+    },
+  };
+};
+
+const ALREADY_RESERVED = alreadyReserved();
+
 /**
  * @typedef {Object} Scenario
  * @property {string} description
  * @property {import('msw').RequestHandler[]} handlers
  * @property {number} [serverOffsetMs] 가짜 서버 시계를 기기보다 이만큼 앞당긴다
+ * @property {() => void} [setup] 고를 때 한 번 부른다 (가짜 대기열 준비)
  */
 
 /** @type {Record<string, Scenario>} */
@@ -220,6 +307,70 @@ export const SCENARIOS = {
       )),
     ],
   },
+
+  // 줄 서기와 대기 (4단계). 정상 흐름은 시나리오 없이 움직이는 대기열이다
+  'ticket-busy': {
+    description: '번호표 발급(API-07)이 503(HTML)을 세 번 준 뒤 정상',
+    handlers: [http.post(TICKETS_URL, failTimes(3, busyHtml))],
+  },
+  'ticket-down': {
+    description: '번호표 발급(API-07)이 첫 요청부터 40초 동안 503(HTML)',
+    handlers: [http.post(TICKETS_URL, failFor(TICKET_DOWN_MS, busyHtml))],
+  },
+  'ticket-timeout': {
+    description: '번호표 발급(API-07) 첫 요청이 응답 없음(시간 초과), 그다음은 정상',
+    handlers: [
+      http.post(TICKETS_URL, failTimes(1, async () => {
+        await delay('infinite');
+      })),
+    ],
+  },
+  'status-flaky': {
+    description: `현재 입장 번호(API-08)가 ${FLAKY_EVERY}번에 한 번 502(HTML)`,
+    handlers: [http.get(QUEUE_STATUS_URL, failEvery(FLAKY_EVERY, badGatewayHtml))],
+  },
+  'not-your-turn': {
+    description: '입장(API-09) 첫 요청이 403 NOT_YOUR_TURN, 그다음은 정상',
+    handlers: [
+      http.post(ENTRY_URL, failTimes(1, failJson(403, 'NOT_YOUR_TURN', '아직 차례가 아니에요.'))),
+    ],
+  },
+  'entry-busy': {
+    description: '입장(API-09)이 503(HTML)을 두 번 준 뒤 정상',
+    handlers: [http.post(ENTRY_URL, failTimes(2, busyHtml))],
+  },
+  'turn-missed': {
+    description: `팝업 ${OPEN_POPUP_ID}에 차례가 온 지 3분이 넘은 번호표가 있음 (다시 줄 서기 확인)`,
+    handlers: [],
+    setup: () => seedMissedTicket(OPEN_POPUP_ID, mockNowMs()),
+  },
+  'already-reserved': {
+    description: '번호표 발급(API-07)이 409 ALREADY_RESERVED. 내 상태(API-06)는 그 뒤로 RESERVATION_CONFIRMED',
+    handlers: [
+      http.post(TICKETS_URL, ALREADY_RESERVED.ticket),
+      http.get(MY_STATUS_URL, ALREADY_RESERVED.myStatus),
+    ],
+  },
+  'already-entered': {
+    description: '번호표 발급(API-07)이 409 ALREADY_ENTERED, 내 상태(API-06)가 ENTRY_GRANTED',
+    handlers: [
+      http.post(TICKETS_URL, failJson(409, 'ALREADY_ENTERED', '이미 입장했어요.')),
+      http.get(MY_STATUS_URL, () => HttpResponse.json(
+        withServerTime(MY_STATUS_BODIES.ENTRY_GRANTED),
+      )),
+    ],
+  },
+  'queue-not-open': {
+    description: '번호표 발급(API-07)이 403 QUEUE_NOT_OPEN',
+    handlers: [http.post(TICKETS_URL, failJson(403, 'QUEUE_NOT_OPEN', '아직 열리지 않았어요.'))],
+  },
+  'entry-expired': {
+    description: '내 상태(API-06)가 ENTRY_EXPIRED, 다시 줄 서기가 아닌 API-07은 403 ENTRY_EXPIRED',
+    handlers: [
+      http.get(MY_STATUS_URL, ENTRY_EXPIRED.myStatus),
+      http.post(TICKETS_URL, ENTRY_EXPIRED.ticket),
+    ],
+  },
 };
 
 /**
@@ -229,7 +380,10 @@ export const SCENARIOS = {
  */
 export const selectScenario = (search = window.location.search) => {
   const requested = new URLSearchParams(search).get('mock');
-  if (requested === 'off') sessionStorage.removeItem(STORAGE_KEY);
+  if (requested === 'off') {
+    sessionStorage.removeItem(STORAGE_KEY);
+    resetQueueModel();
+  }
   if (requested && requested !== 'off') sessionStorage.setItem(STORAGE_KEY, requested);
 
   const name = sessionStorage.getItem(STORAGE_KEY);
