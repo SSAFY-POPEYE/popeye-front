@@ -11,7 +11,7 @@ import { loginLocation, safeRedirect } from '@/shared/auth/redirect.js';
  * @param {import('@tanstack/vue-query').QueryClient} options.queryClient
  * @param {import('pinia').Pinia} options.pinia
  */
-export function installAuth({ router, queryClient, pinia }) {
+export const installAuth = ({ router, queryClient, pinia }) => {
   const auth = useAuthStore(pinia);
 
   configureHttp({
@@ -36,4 +36,4 @@ export function installAuth({ router, queryClient, pinia }) {
     }
     return true;
   });
-}
+};

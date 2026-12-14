@@ -20,7 +20,7 @@ const STORAGE_KEY = 'popeye.auth';
  * 저장된 값을 읽는다. 없거나 모양이 깨졌으면 로그인하지 않은 상태로 시작한다.
  * @returns {{ accessToken: string, member: Member } | null}
  */
-function readSaved() {
+const readSaved = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (typeof saved?.accessToken !== 'string' || !saved.accessToken) return null;
@@ -29,9 +29,9 @@ function readSaved() {
   } catch {
     return null;
   }
-}
+};
 
-function write(value) {
+const write = (value) => {
   try {
     if (value) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
@@ -41,7 +41,7 @@ function write(value) {
   } catch {
     // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등)이면 이 탭의 메모리에만 둔다
   }
-}
+};
 
 export const useAuthStore = defineStore('auth', () => {
   const saved = readSaved();
@@ -56,7 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
    * 로그인 응답(API-02의 data)을 저장한다.
    * @param {import('@/shared/api/endpoints.js').LoginData} loginData
    */
-  function signIn(loginData) {
+  const signIn = (loginData) => {
     accessToken.value = loginData.accessToken;
     member.value = {
       memberId: loginData.member.memberId,
@@ -64,14 +64,14 @@ export const useAuthStore = defineStore('auth', () => {
       role: loginData.member.role,
     };
     write({ accessToken: accessToken.value, member: member.value });
-  }
+  };
 
   /** 토큰과 회원 정보를 지운다. 로그아웃 API는 없다 (03-api API-02) */
-  function signOut() {
+  const signOut = () => {
     accessToken.value = null;
     member.value = null;
     write(null);
-  }
+  };
 
   return {
     accessToken,

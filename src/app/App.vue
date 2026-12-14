@@ -3,9 +3,9 @@ import AppHeader from '@/shared/ui/AppHeader.vue';
 import CrashNotice from '@/shared/ui/CrashNotice.vue';
 import { crashState } from './errorReporting.js';
 
-function reload() {
+const reload = () => {
   window.location.reload();
-}
+};
 </script>
 
 <template>

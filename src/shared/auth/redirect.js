@@ -9,22 +9,22 @@ const AUTH_PATHS = ['/login', '/signup'];
  * @param {unknown} value 라우터 쿼리 값
  * @returns {string|null}
  */
-export function safeRedirect(value) {
+export const safeRedirect = (value) => {
   if (typeof value !== 'string') return null;
   if (!value.startsWith('/')) return null;
   if (value.startsWith('//') || value.startsWith('/\\')) return null;
   const path = value.split(/[?#]/)[0];
   if (AUTH_PATHS.includes(path)) return null;
   return value;
-}
+};
 
 /**
  * 로그인 화면의 위치. 지금 보던 경로를 돌아올 곳으로 넘긴다.
  * @param {string} [fromPath] router의 fullPath
  * @returns {import('vue-router').RouteLocationRaw}
  */
-export function loginLocation(fromPath) {
+export const loginLocation = (fromPath) => {
   const redirect = safeRedirect(fromPath);
   if (!redirect || redirect === '/') return { name: 'login' };
   return { name: 'login', query: { redirect } };
-}
+};

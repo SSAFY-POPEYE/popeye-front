@@ -48,7 +48,7 @@ export const MY_STATUS = Object.freeze({
  * @param {string} popupId
  * @returns {ResolvedMyStatus}
  */
-export function resolveMyStatus(response, popupId) {
+export const resolveMyStatus = (response, popupId) => {
   const code = typeof response?.code === 'string' ? response.code : null;
   const entry = code ? MY_STATUS[code] : undefined;
   const location = entry?.location(popupId, response?.data) ?? null;
@@ -71,4 +71,4 @@ export function resolveMyStatus(response, popupId) {
     notice: entry.notice ?? null,
     location,
   };
-}
+};

@@ -36,10 +36,10 @@ const isStatus = (error, status) => error?.kind === 'http' && error.status === s
  * @param {import('./http.js').ApiError} error
  * @returns {boolean}
  */
-export function isRetryable(error) {
+export const isRetryable = (error) => {
   if (error?.kind === 'timeout' || error?.kind === 'network') return true;
   return error?.kind === 'http' && RETRY_STATUSES.includes(error.status);
-}
+};
 
 // 요청 종류별 자동 재시도 표 (docs/04-resilience.md 1절)
 const RETRY_RULES = {
@@ -60,10 +60,10 @@ const RETRY_RULES = {
  * @param {import('./http.js').ApiError} error
  * @returns {boolean}
  */
-export function isRetryableFor(requestType, error) {
+export const isRetryableFor = (requestType, error) => {
   const rule = RETRY_RULES[requestType];
   return rule ? rule(error) : false;
-}
+};
 
 /**
  * vue-query 조회의 retry 기본값. 흐름 조회만 다시 보내고 화면 조회는 보내지 않는다.
@@ -72,19 +72,19 @@ export function isRetryableFor(requestType, error) {
  * @param {unknown} error
  * @returns {boolean}
  */
-export function shouldRetryQuery(failureCount, error) {
+export const shouldRetryQuery = (failureCount, error) => {
   if (error?.requestType !== REQUEST_TYPE.FLOW_QUERY) return false;
   return isRetryableFor(REQUEST_TYPE.FLOW_QUERY, error);
-}
+};
 
 /**
  * 사람마다 간격을 조금씩 다르게 하는 배수.
  * @param {() => number} [random]
  * @returns {number} RETRY_JITTER_MIN 이상 RETRY_JITTER_MAX 미만
  */
-export function jitter(random = Math.random) {
+export const jitter = (random = Math.random) => {
   return RETRY_JITTER_MIN + random() * (RETRY_JITTER_MAX - RETRY_JITTER_MIN);
-}
+};
 
 /**
  * 몇 번째 재시도 전에 기다릴 시간. attempt는 0부터 센다. 1, 2, 4, 8초 뒤, 그다음 10초마다.
@@ -94,11 +94,11 @@ export function jitter(random = Math.random) {
  * @param {() => number} [random]
  * @returns {number} 밀리초
  */
-export function retryDelayMs(attempt, error, random = Math.random) {
+export const retryDelayMs = (attempt, error, random = Math.random) => {
   if (typeof error?.retryAfterMs === 'number') return error.retryAfterMs;
   const base = RETRY_STEPS_MS[attempt] ?? RETRY_MAX_MS;
   return Math.round(base * jitter(random));
-}
+};
 
 /**
  * ms만큼 기다린다. 연결이 돌아오면(online) 바로 끝낸다. signal이 오면 그 이유로 실패한다.
@@ -107,7 +107,7 @@ export function retryDelayMs(attempt, error, random = Math.random) {
  * @param {EventTarget} [events] online 이벤트를 받을 곳
  * @returns {Promise<void>}
  */
-export function waitForRetry(ms, signal, events = globalThis) {
+export const waitForRetry = (ms, signal, events = globalThis) => {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason);
@@ -131,7 +131,7 @@ export function waitForRetry(ms, signal, events = globalThis) {
     events.addEventListener?.('online', handlers.done);
     signal?.addEventListener('abort', handlers.abort);
   });
-}
+};
 
 /**
  * task가 성공할 때까지 부른다. 첫 시도는 기다리지 않고 바로 한다 (CLAUDE.md 규칙 1).
@@ -146,12 +146,12 @@ export function waitForRetry(ms, signal, events = globalThis) {
  * @param {EventTarget} [options.events] online 이벤트를 받을 곳. 테스트에서 바꾼다
  * @returns {Promise<T>}
  */
-export function retryUntilDone(task, {
+export const retryUntilDone = (task, {
   shouldRetry,
   signal,
   onRetry,
   events = globalThis,
-}) {
+}) => {
   const run = async (attempt) => {
     try {
       return await task(attempt);
@@ -163,4 +163,4 @@ export function retryUntilDone(task, {
     }
   };
   return run(0);
-}
+};

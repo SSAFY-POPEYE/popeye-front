@@ -61,9 +61,9 @@ const settings = {
  *   onUnauthorized?: (error: ApiError) => void,
  * }} options
  */
-export function configureHttp(options) {
+export const configureHttp = (options) => {
   Object.assign(settings, options);
-}
+};
 
 /**
  * Retry-After 헤더를 밀리초로 바꾼다. 초 단위 숫자와 HTTP 날짜를 모두 받는다.
@@ -72,7 +72,7 @@ export function configureHttp(options) {
  * @param {number} [nowMs]
  * @returns {number|null}
  */
-export function parseRetryAfter(value, nowMs = serverClock.now()) {
+export const parseRetryAfter = (value, nowMs = serverClock.now()) => {
   if (!value) return null;
   const trimmed = value.trim();
   if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
@@ -82,10 +82,10 @@ export function parseRetryAfter(value, nowMs = serverClock.now()) {
   const dateMs = Date.parse(trimmed);
   if (Number.isNaN(dateMs)) return null;
   return Math.max(0, dateMs - nowMs);
-}
+};
 
 // 502·503·504는 본문이 HTML이거나 비어 있을 수 있다. 해석에 실패해도 던지지 않는다.
-function parseJson(text) {
+const parseJson = (text) => {
   if (!text) return null;
   try {
     const value = JSON.parse(text);
@@ -93,16 +93,16 @@ function parseJson(text) {
   } catch {
     return null;
   }
-}
+};
 
 const stringOrNull = (value) => (typeof value === 'string' ? value : null);
 
-function buildHeaders({
+const buildHeaders = ({
   body,
   auth,
   entryToken,
   idempotencyKey,
-}) {
+}) => {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (auth) {
@@ -115,12 +115,12 @@ function buildHeaders({
   }
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   return headers;
-}
+};
 
-function buildUrl(path, query) {
+const buildUrl = (path, query) => {
   const search = query ? new URLSearchParams(query).toString() : '';
   return `${settings.baseUrl}${path}${search ? `?${search}` : ''}`;
-}
+};
 
 /**
  * @typedef {Object} RequestOptions
@@ -153,7 +153,7 @@ function buildUrl(path, query) {
  * @param {RequestOptions} options
  * @returns {Promise<ApiResponse>}
  */
-export async function request({
+export const request = async ({
   apiId,
   requestType,
   method = 'GET',
@@ -167,7 +167,7 @@ export async function request({
   keepalive = false,
   signal,
   timeoutMs = REQUEST_TIMEOUT_MS,
-}) {
+}) => {
   const failure = { apiId, requestType };
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
@@ -224,4 +224,4 @@ export async function request({
     serverClock.observe(data.serverTime, sentAt, receivedAt);
   }
   return { status: response.status, code: stringOrNull(json?.code), data };
-}
+};

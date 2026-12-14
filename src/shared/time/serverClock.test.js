@@ -12,7 +12,7 @@ const SERVER_MS = Date.parse(SERVER_TIME);
 const THREE_MINUTES = 3 * 60 * 1000;
 
 // 손으로 움직이는 시계
-function fakeClocks(deviceStartMs) {
+const fakeClocks = (deviceStartMs) => {
   const clocks = { perf: 1000, device: deviceStartMs };
   return {
     clocks,
@@ -23,7 +23,7 @@ function fakeClocks(deviceStartMs) {
       clocks.device += ms;
     },
   };
-}
+};
 
 describe('serverClock', () => {
   afterEach(() => {

@@ -11,11 +11,11 @@ import { queryClient } from './queryClient.js';
 import './styles.css';
 
 // VITE_USE_MOCK=true일 때만 MSW를 불러온다. false면 빌드 결과에서도 실행되지 않는다.
-async function startMocks() {
+const startMocks = async () => {
   if (import.meta.env.VITE_USE_MOCK !== 'true') return;
   const { startWorker } = await import('@/mocks/browser.js');
   await startWorker();
-}
+};
 
 startMocks().finally(() => {
   const app = createApp(App);

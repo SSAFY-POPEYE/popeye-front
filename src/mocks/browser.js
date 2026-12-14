@@ -2,7 +2,7 @@ import { setupWorker } from 'msw/browser';
 import { handlers, setMockClockOffset } from './handlers.js';
 import { selectScenario } from './scenarios.js';
 
-export async function startWorker() {
+export const startWorker = async () => {
   const scenario = selectScenario();
   setMockClockOffset(scenario?.serverOffsetMs ?? 0);
   // 시나리오 핸들러를 앞에 둔다. 앞에 있는 핸들러가 먼저 답한다.
@@ -13,4 +13,4 @@ export async function startWorker() {
   if (scenario) {
     console.info(`[MSW] 시나리오 "${scenario.name}": ${scenario.description}. 끄려면 ?mock=off`);
   }
-}
+};

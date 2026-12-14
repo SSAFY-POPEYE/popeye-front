@@ -76,12 +76,12 @@ const isLoginData = (data) => typeof data?.accessToken === 'string'
   && data.accessToken !== ''
   && typeof data.member?.name === 'string';
 
-function focusField(field) {
+const focusField = (field) => {
   document.getElementById(`login-${field}`)?.focus();
-}
+};
 
 // 서버의 fieldErrors를 맞는 칸 아래에 붙인다. 맞는 칸이 없는 것은 오류 띠에 보여준다
-function showFieldErrors(errors) {
+const showFieldErrors = (errors) => {
   const isField = ({ field }) => Object.hasOwn(fieldErrors, field);
   errors.filter(isField).forEach(({ field, reason }) => {
     fieldErrors[field] = reason;
@@ -90,9 +90,9 @@ function showFieldErrors(errors) {
   if (rest.length > 0 || errors.length === 0) {
     failureMessage.value = rest.map(({ reason }) => reason).join(' ') || UNKNOWN_ERROR_MESSAGE;
   }
-}
+};
 
-function showError(error) {
+const showError = (error) => {
   const resolved = resolveError(error);
   if (resolved.action === ERROR_ACTION.SHOW_FIELD_ERRORS) {
     showFieldErrors(error.fieldErrors ?? []);
@@ -103,9 +103,9 @@ function showError(error) {
     return;
   }
   failureMessage.value = UNKNOWN_ERROR_MESSAGE;
-}
+};
 
-async function submit() {
+const submit = async () => {
   if (busy.value) return;
   failureMessage.value = '';
   fieldErrors.email = form.email.trim() ? '' : '이메일을 입력해 주세요';
@@ -146,7 +146,7 @@ async function submit() {
     busy.value = false;
     showError(error);
   }
-}
+};
 </script>
 
 <template>

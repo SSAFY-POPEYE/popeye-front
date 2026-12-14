@@ -60,7 +60,7 @@ export const OFFLINE_NOTICE = Object.freeze({
  * 브라우저가 알려 주는 연결 상태. 컴포넌트가 사라지면 이벤트를 뗀다.
  * @returns {Readonly<import('vue').Ref<boolean>>}
  */
-export function useOnline() {
+export const useOnline = () => {
   const online = ref(navigator.onLine);
   const update = () => {
     online.value = navigator.onLine;
@@ -74,14 +74,14 @@ export function useOnline() {
     });
   }
   return readonly(online);
-}
+};
 
 /**
  * 한 작업의 실패가 이어지는 시간을 재서 안내를 고른다.
  * 재시도 루프의 onRetry에서 markFailed를, 성공했을 때 markSucceeded를 부른다.
  * @param {import('vue').MaybeRefOrGetter<string>} stage FAILURE_STAGE의 값
  */
-export function useFailureNotice(stage) {
+export const useFailureNotice = (stage) => {
   const online = useOnline();
   const failing = ref(false);
   const longFailing = ref(false);
@@ -125,4 +125,4 @@ export function useFailureNotice(stage) {
     markFailed,
     markSucceeded,
   };
-}
+};
