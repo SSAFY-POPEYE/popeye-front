@@ -106,6 +106,26 @@ export const formatTimeRange = (startsAt, endsAt) => {
 };
 
 /**
+ * 방문 날짜와 시간대. 방문 날짜는 기기 시간대와 상관없이 startsAt의 한국 날짜다 (FN-10).
+ * @param {string} startsAt
+ * @param {string} endsAt
+ * @returns {string} 12.20(일) 13:00–14:00
+ */
+export const formatVisit = (startsAt, endsAt) => {
+  return `${formatMonthDay(kstDateOf(startsAt))} ${formatTimeRange(startsAt, endsAt)}`;
+};
+
+/**
+ * 예약 화면의 날짜 버튼 두 줄 (시안 Reserve).
+ * @param {string} dateText 2026-12-20
+ * @returns {{ label: string, weekday: string }} { label: '12.20', weekday: '일요일' }
+ */
+export const formatDateButton = (dateText) => {
+  const { month, day, weekday } = dateParts(dateText);
+  return { label: `${month}.${day}`, weekday: `${weekday}요일` };
+};
+
+/**
  * 남은 시간. 초는 올림한다 (docs/04-resilience.md 5절). 24시간 이상이면 일을 붙인다.
  * @param {number} remainingMs
  * @returns {string} 00:14:36, 6일 23:59:59
@@ -118,4 +138,14 @@ export const formatCountdown = (remainingMs) => {
   const seconds = totalSeconds % 60;
   const clock = `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
   return days > 0 ? `${days}일 ${clock}` : clock;
+};
+
+/**
+ * 남은 예약 시간. 초는 올림한다 (docs/04-resilience.md 5절).
+ * @param {number} remainingMs
+ * @returns {string} 04:32
+ */
+export const formatMinutesSeconds = (remainingMs) => {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  return `${pad2(Math.floor(totalSeconds / 60))}:${pad2(totalSeconds % 60)}`;
 };

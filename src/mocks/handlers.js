@@ -13,10 +13,11 @@ import {
   myStatus,
   queueStatus,
 } from './queueModel.js';
+import { reserve, startEntry, timeSlots } from './reservationModel.js';
 
 // API ID별 핸들러. 응답은 mocks/fixtures의 예시를 그대로 돌려준다.
-// 줄 서기, 대기, 입장(API-06~09)은 움직이는 가짜 대기열(queueModel.js)이 답한다.
-// 예약의 정상 흐름(API-10~13)은 5단계에서 넣는다.
+// 줄 서기, 대기, 입장(API-06~09)은 움직이는 가짜 대기열(queueModel.js)이,
+// 예약 제한 시간, 시간대, 예약(API-10~12)은 가짜 예약 서버(reservationModel.js)가 답한다.
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const url = (path) => `${API_BASE}${path}`;
@@ -120,6 +121,24 @@ const readJson = async (request) => {
   }
 };
 
+const entryTokenOf = (request) => request.headers.get('X-Entry-Token');
+
+/**
+ * API-12 요청을 가짜 예약 서버로 넘긴다. 시나리오가 응답 대신 저장만 할 때도 쓴다.
+ * 본문을 읽으므로 이어서 다른 핸들러가 답해야 하면 request.clone()을 넘긴다.
+ * @param {string} popupId
+ * @param {Request} request
+ * @returns {Promise<{ status: number, body: Object }>}
+ */
+export const reserveFromRequest = async (popupId, request) => {
+  const { slotId } = await readJson(request);
+  return reserve(popupId, {
+    entryToken: entryTokenOf(request),
+    idempotencyKey: request.headers.get('Idempotency-Key'),
+    slotId,
+  }, mockNowMs());
+};
+
 const handlersByApi = {
   'API-01': [http.post(url('/auth/signup'), reply('API-01'))],
   'API-02': [http.post(url('/auth/login'), reply('API-02'))],
@@ -150,9 +169,21 @@ const handlersByApi = {
       enter(params.popupId, await readJson(request), mockNowMs()),
     )),
   ],
-  'API-10': [http.post(url('/popups/:popupId/entry/start'), reply('API-10'))],
-  'API-11': [http.get(url('/popups/:popupId/time-slots'), reply('API-11'))],
-  'API-12': [http.post(url('/popups/:popupId/reservations'), reply('API-12'))],
+  'API-10': [
+    http.post(url('/popups/:popupId/entry/start'), ({ params, request }) => fromModel(
+      startEntry(params.popupId, entryTokenOf(request), mockNowMs()),
+    )),
+  ],
+  'API-11': [
+    http.get(url('/popups/:popupId/time-slots'), ({ params, request }) => fromModel(
+      timeSlots(params.popupId, entryTokenOf(request), mockNowMs()),
+    )),
+  ],
+  'API-12': [
+    http.post(url('/popups/:popupId/reservations'), async ({ params, request }) => fromModel(
+      await reserveFromRequest(params.popupId, request),
+    )),
+  ],
   'API-13': [http.get(url('/reservations/:reservationId'), reply('API-13'))],
   'API-14': [http.get(url('/members/me/reservations'), reply('API-14'))],
   'API-15': [http.post(url('/host/popups'), reply('API-15'))],

@@ -86,8 +86,8 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | `FieldError` | 입력 칸 아래의 오류 문구. `fieldErrors`의 `reason`을 그대로 보여준다 |
 | `TextField` | 라벨, 입력, 오류. 오류가 나도 입력한 값을 지우지 않는다 |
 | `StatCard` | 라벨(14px, `text-muted`) + 숫자(28px 700) + 단위(16px 600). 안쪽 여백 20px 24px, 모서리 16px. 대기 화면의 "현재 입장 번호", "내 차례까지". 지나간 번호는 `text-muted`와 취소선 (시안 QueuePassed) |
-| `ProgressBar` | `role="progressbar"`. 높이 8px, `track` 바탕에 `primary` 막대 (시안 QueueWaiting) |
-| `Countdown` | `serverClock` 기준으로 남은 시간을 `mm:ss`로 보여준다 |
+| `ProgressBar` | `role="progressbar"`. `tone`으로 세 모양: 대기(높이 8px, `track` 바탕에 `primary` 막대, 시안 QueueWaiting), 남은 예약 시간(6px, `border` 바탕에 `text` 막대, 시안 Reserve), 1분 이하·만료(6px, `danger-soft-border` 바탕에 `danger-border` 막대, 시안 ReserveLastMinute) |
+| `Countdown` | `serverClock` 기준으로 남은 시간을 `mm:ss`로 보여준다. 예약 화면만 쓰므로 `features/reservation/ReserveCountdown.vue`에 두었다 (2026-12-15) |
 | `EmptyState` | 빈 목록 문구와 다음 행동 버튼. 동그라미 아이콘 + 제목 22px 700. `LoadFailed`와 같은 틀 (시안 ListEmpty, NotFound) |
 | `LoadFailed` | "불러오지 못했어요"와 다시 시도 버튼 |
 | `PageNotFound` | "찾을 수 없는 …이에요"와 이동 버튼 |
@@ -104,6 +104,11 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | 시간대 항목 | 높이 76px 이상. 시간(`12:00–13:00`, 17px 700)과 "남은 자리 N". 자리가 적으면(`LOW_SEATS` 이하) 숫자를 `danger-text`로. 마감이면 `surface-sub` 바탕, 취소선, "마감", 누를 수 없음 |
 | 날짜 버튼 | 84×60px. 고른 날짜는 `text` 색 바탕에 흰 글자. `aria-pressed` 사용 |
 | 예약 화면 안내 | "남은 자리는 예약 버튼을 누른 순간 줄어요. 고르는 동안에는 자리를 잡아 두지 않아요." 동반 인원: "최대 N명까지 함께 올 수 있어요. 인원은 따로 고르지 않아요." |
+| 남은 시간 상자 | `surface-sub` 바탕, "남은 예약 시간" 15px 600 + 숫자 40px 800 + 안내 14px + 6px 막대. 1분 이하와 만료는 `danger-soft` 바탕, `danger-soft-border` 테두리, `danger-text` 글자 (시안 ReserveLastMinute, ReserveExpired) |
+| 고른 시간대 | 2px `primary` 테두리(안쪽 여백을 1px씩 줄여 크기 유지), `primary-soft` 바탕, 오른쪽에 `primary` 체크 (시안 ReserveLastMinute) |
+| 예약 화면의 진행 띠 | 503으로 다시 보내는 중, 결과를 확인하는 중은 요약 카드 안 예약하기 버튼 위(주의 색, 시안 ReserveSubmitting). 방금 마감은 남은 시간 상자 아래 오류 띠 (시안 ReserveJustClosed). 연결 불안정은 같은 자리에 주의 띠 (시안 ReserveUnstable) |
+| 매진 | 남은 시간 상자 대신 흰 카드에 "매진됐어요"(24px 700) / 설명 / "팝업 목록으로". 시간대는 모두 마감으로 (시안 ReserveSoldOut) |
+| 시간 만료 창 | `text` 56% 덮개 위에 흰 창(최대 폭 420px, 모서리 20px, 안쪽 32px). `danger-soft` 동그라미에 시계, 제목 24px, "확인"(주 버튼, 꽉 채움). `role="alertdialog"`, 열리면 "확인"에 초점, 뒤 화면은 `inert` (시안 ReserveExpired) |
 | 팝업 목록 | 카드 격자. 이름, 장소, 운영 기간, 상태 표시, 예약 예정이면 오픈 시각 |
 | 팝업 상세 | 정보와 줄 서기 버튼. 버튼 문구는 `02-screens.md`의 FN-04 표 |
 

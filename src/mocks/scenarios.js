@@ -15,9 +15,16 @@ import {
   replyPopupDetail,
   replyPopupPage,
   replyServerTime,
+  reserveFromRequest,
   withServerTime,
 } from './handlers.js';
-import { resetQueueModel, seedMissedTicket } from './queueModel.js';
+import {
+  resetQueueModel,
+  seedEntry,
+  seedMissedTicket,
+  setEntryLimitMs,
+} from './queueModel.js';
+import { closeSlot } from './reservationModel.js';
 
 // 실패를 일부러 만드는 시나리오 (docs/04-resilience.md 14절, 06-open-questions D-7).
 // 주소에 ?mock=이름을 붙여 고른다. 고른 시나리오는 탭을 닫을 때까지 유지되고, ?mock=off로 끈다.
@@ -35,13 +42,18 @@ const MY_STATUS_URL = `${API_BASE}/popups/:popupId/me`;
 const TICKETS_URL = `${API_BASE}/popups/:popupId/queue/tickets`;
 const QUEUE_STATUS_URL = `${API_BASE}/popups/:popupId/queue/status`;
 const ENTRY_URL = `${API_BASE}/popups/:popupId/entry`;
+const ENTRY_START_URL = `${API_BASE}/popups/:popupId/entry/start`;
+const TIME_SLOTS_URL = `${API_BASE}/popups/:popupId/time-slots`;
+const RESERVATIONS_URL = `${API_BASE}/popups/:popupId/reservations`;
 
 const MANY_POPUPS_COUNT = 45;
 const OPENING_SOON_MS = 30 * 1000;
 const CLOCK_AHEAD_MS = 3 * 60 * 1000;
 const TICKET_DOWN_MS = 40 * 1000;
 const FLAKY_EVERY = 5;
-// turn-missed 시나리오의 팝업. 예약 중인 팝업이라 상세에서 바로 줄을 설 수 있다
+const SLOTS_DOWN_MS = 40 * 1000;
+const SHORT_ENTRY_LIMIT_MS = 10 * 1000;
+// turn-missed와 예약 시나리오의 팝업. 예약 중인 팝업이라 상세에서 바로 줄을 설 수 있다
 const OPEN_POPUP_ID = '502';
 
 /** 앞단이 정상 응답을 받지 못했을 때의 HTML 본문 */
@@ -55,16 +67,17 @@ const busyHtml = () => new HttpResponse(BUSY_HTML, {
 
 /**
  * 처음 times번은 fail로 답하고, 그 뒤로는 답하지 않는다 (다음 핸들러가 답한다).
- * 횟수는 페이지를 새로 열 때까지 유지된다.
+ * 횟수는 페이지를 새로 열 때까지 유지된다. fail은 MSW가 넘기는 요청 정보를 그대로 받는다.
  * @param {number} times
- * @param {() => Response | Promise<Response>} fail
+ * @param {(info: { params: Record<string, string>, request: Request }) =>
+ *   Response | Promise<Response>} fail
  */
 const failTimes = (times, fail) => {
   const state = { count: 0 };
-  return () => {
+  return (info) => {
     if (state.count >= times) return undefined;
     state.count += 1;
-    return fail();
+    return fail(info);
   };
 };
 
@@ -177,6 +190,27 @@ const alreadyReserved = () => {
 };
 
 const ALREADY_RESERVED = alreadyReserved();
+
+/** 예약 시나리오는 팝업 502에 방금 입장한 상태로 시작한다 */
+const seedOpenEntry = () => seedEntry(OPEN_POPUP_ID, mockNowMs());
+
+/** 응답하지 않는다. 요청 시간 제한(REQUEST_TIMEOUT_MS)에 걸린다 */
+const hang = async () => {
+  await delay('infinite');
+};
+
+// slot-just-closed: 고른 시간대를 다른 회원이 막 예약한 것처럼 0으로 만들고 409를 준다
+const closeChosenSlot = async ({ params, request }) => {
+  const { slotId } = await request.clone().json().catch(() => ({}));
+  if (typeof slotId === 'string') closeSlot(params.popupId, slotId, mockNowMs());
+  return failJson(409, 'SLOT_SOLD_OUT', '방금 마감된 시간대예요.')();
+};
+
+// reserve-timeout-saved, reserve-in-progress: 서버는 예약을 저장했지만 응답이 다르다
+const saveThen = (respond) => async ({ params, request }) => {
+  await reserveFromRequest(params.popupId, request.clone());
+  return respond();
+};
 
 /**
  * @typedef {Object} Scenario
@@ -370,6 +404,78 @@ export const SCENARIOS = {
       http.get(MY_STATUS_URL, ENTRY_EXPIRED.myStatus),
       http.post(TICKETS_URL, ENTRY_EXPIRED.ticket),
     ],
+  },
+
+  // 예약 (5단계). 모두 팝업 502에 방금 입장한 상태로 시작한다 (/popups/502/reserve)
+  entered: {
+    description: `팝업 ${OPEN_POPUP_ID}에 방금 입장한 상태로 시작`,
+    handlers: [],
+    setup: seedOpenEntry,
+  },
+  'slots-sold-out': {
+    description: '시간대(API-11)가 409 POPUP_SOLD_OUT (모든 시간대 마감)',
+    handlers: [
+      http.get(TIME_SLOTS_URL, failJson(409, 'POPUP_SOLD_OUT', '모든 시간대가 마감됐어요.')),
+    ],
+    setup: seedOpenEntry,
+  },
+  'slot-just-closed': {
+    description: '예약(API-12) 첫 요청에 고른 시간대가 0이 되고 409 SLOT_SOLD_OUT',
+    handlers: [http.post(RESERVATIONS_URL, failTimes(1, closeChosenSlot))],
+    setup: seedOpenEntry,
+  },
+  'reserve-timeout-saved': {
+    description: '예약(API-12) 첫 요청은 서버가 저장한 뒤 응답 없음(시간 초과)',
+    handlers: [http.post(RESERVATIONS_URL, failTimes(1, saveThen(hang)))],
+    setup: seedOpenEntry,
+  },
+  'reserve-timeout-lost': {
+    description: '예약(API-12) 첫 요청은 저장하지 않고 응답 없음(시간 초과), 그다음은 정상',
+    handlers: [http.post(RESERVATIONS_URL, failTimes(1, hang))],
+    setup: seedOpenEntry,
+  },
+  'reserve-busy': {
+    description: '예약(API-12)이 503(HTML)을 두 번 준 뒤 정상',
+    handlers: [http.post(RESERVATIONS_URL, failTimes(2, busyHtml))],
+    setup: seedOpenEntry,
+  },
+  'reserve-in-progress': {
+    description: '예약(API-12) 첫 요청은 서버가 저장하고 409 REQUEST_IN_PROGRESS',
+    handlers: [
+      http.post(RESERVATIONS_URL, failTimes(1, saveThen(
+        failJson(409, 'REQUEST_IN_PROGRESS', '예약을 처리하고 있어요.'),
+      ))),
+    ],
+    setup: seedOpenEntry,
+  },
+  'entry-not-started': {
+    description: '예약(API-12) 첫 요청이 409 ENTRY_NOT_STARTED',
+    handlers: [
+      http.post(RESERVATIONS_URL, failTimes(1, failJson(
+        409,
+        'ENTRY_NOT_STARTED',
+        '예약 제한 시간이 아직 시작되지 않았어요.',
+      ))),
+    ],
+    setup: seedOpenEntry,
+  },
+  'entry-start-busy': {
+    description: '예약 제한 시간 시작(API-10)이 503(HTML)을 두 번 준 뒤 정상',
+    handlers: [http.post(ENTRY_START_URL, failTimes(2, busyHtml))],
+    setup: seedOpenEntry,
+  },
+  'slots-down': {
+    description: '시간대(API-11)가 첫 요청부터 40초 동안 503(HTML)',
+    handlers: [http.get(TIME_SLOTS_URL, failFor(SLOTS_DOWN_MS, busyHtml))],
+    setup: seedOpenEntry,
+  },
+  'reserve-expires': {
+    description: '예약 제한 시간이 10초 (시간 만료 안내)',
+    handlers: [],
+    setup: () => {
+      setEntryLimitMs(SHORT_ENTRY_LIMIT_MS);
+      seedOpenEntry();
+    },
   },
 };
 
