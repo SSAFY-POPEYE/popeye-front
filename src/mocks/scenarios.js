@@ -54,7 +54,9 @@ const OPENING_SOON_MS = 30 * 1000;
 const CLOCK_AHEAD_MS = 3 * 60 * 1000;
 const TICKET_DOWN_MS = 40 * 1000;
 const FLAKY_EVERY = 5;
+const STATUS_DOWN_MS = 40 * 1000;
 const SLOTS_DOWN_MS = 40 * 1000;
+const RESERVE_DOWN_MS = 40 * 1000;
 const SHORT_ENTRY_LIMIT_MS = 10 * 1000;
 const MANY_RESERVATIONS_COUNT = 45;
 const MINUTE_MS = 60 * 1000;
@@ -396,6 +398,10 @@ export const SCENARIOS = {
     description: `현재 입장 번호(API-08)가 ${FLAKY_EVERY}번에 한 번 502(HTML)`,
     handlers: [http.get(QUEUE_STATUS_URL, failEvery(FLAKY_EVERY, badGatewayHtml))],
   },
+  'status-down': {
+    description: '현재 입장 번호(API-08)가 첫 요청부터 40초 동안 502(HTML). 대기 중 FN-11 안내 확인',
+    handlers: [http.get(QUEUE_STATUS_URL, failFor(STATUS_DOWN_MS, badGatewayHtml))],
+  },
   'not-your-turn': {
     description: '입장(API-09) 첫 요청이 403 NOT_YOUR_TURN, 그다음은 정상',
     handlers: [
@@ -500,6 +506,12 @@ export const SCENARIOS = {
   'slots-down': {
     description: '시간대(API-11)가 첫 요청부터 40초 동안 503(HTML)',
     handlers: [http.get(TIME_SLOTS_URL, failFor(SLOTS_DOWN_MS, busyHtml))],
+    setup: seedOpenEntry,
+  },
+  'reserve-down': {
+    description: '예약(API-12)이 첫 요청부터 40초 동안 응답 없음(저장하지 않음), 그 뒤 정상. '
+      + '예약 버튼을 누른 뒤 FN-11 안내 확인',
+    handlers: [http.post(RESERVATIONS_URL, failFor(RESERVE_DOWN_MS, hang))],
     setup: seedOpenEntry,
   },
   'reserve-expires': {
