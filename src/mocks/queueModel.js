@@ -5,6 +5,7 @@ import { toKstIso } from './mockTime.js';
 // 현재 입장 번호는 처음 쓴 때부터 ADVANCE_MS마다 1씩 오른다. 번호표는 그때의 현재 번호 + AHEAD다.
 // 새로고침해도 같은 번호가 나오게 sessionStorage에 둔다 (?mock=off나 탭을 닫으면 지워진다).
 // 응답 모양은 docs/03-api.md API-06~09와 같다. 실제 서버의 규칙(유예 3분 등)을 흉내 낼 뿐이다.
+// 입장한 뒤의 예약 제한 시간도 여기서 센다. 예약(API-10~12)은 reservationModel.js가 같은 상태를 쓴다.
 
 const STORAGE_KEY = 'popeye.mock.queue';
 const FIRST_NUMBER = 3100;
@@ -12,6 +13,18 @@ const ADVANCE_MS = 2_000;
 const AHEAD = 8;
 const ENTRY_GRACE_MS = 3 * 60 * 1000;
 const AUTO_START_MS = 60 * 1000;
+const ENTRY_LIMIT_MS = 5 * 60 * 1000;
+
+// 새로 입장할 때 쓰는 예약 제한 시간. reserve-expires 시나리오가 줄인다
+const entryLimit = { ms: ENTRY_LIMIT_MS };
+
+/**
+ * 이제부터 입장하는 사람의 예약 제한 시간을 바꾼다 (reserve-expires 시나리오).
+ * @param {number} ms
+ */
+export const setEntryLimitMs = (ms) => {
+  entryLimit.ms = ms;
+};
 
 // sessionStorage를 쓸 수 없는 곳(msw/node 테스트)에서는 메모리에 둔다
 const memory = { state: null };
@@ -27,7 +40,11 @@ const read = () => {
   }
 };
 
-const write = (state) => {
+/**
+ * 상태 전체를 저장한다. 예약 모형이 시간대와 예약을 함께 둔다.
+ * @param {Object} state
+ */
+export const saveState = (state) => {
   memory.state = state;
   try {
     storage()?.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -46,11 +63,15 @@ export const resetQueueModel = () => {
   }
 };
 
-const load = (nowMs) => {
+/**
+ * 상태를 읽는다. 없으면 지금부터 대기열을 시작한다.
+ * @param {number} nowMs
+ */
+export const loadState = (nowMs) => {
   const saved = read();
   if (saved) return saved;
   const state = { startedAtMs: nowMs, popups: {} };
-  write(state);
+  saveState(state);
   return state;
 };
 
@@ -61,20 +82,56 @@ const currentNumber = (state, nowMs) => {
 /** 이 번호의 차례가 온 때 */
 const calledAtMs = (state, number) => state.startedAtMs + (number - FIRST_NUMBER) * ADVANCE_MS;
 
-const popupOf = (state, popupId) => state.popups[popupId] ?? {
+/**
+ * 이 팝업에서 이 회원의 번호표, 입장, 예약
+ * @param {Object} state
+ * @param {string} popupId
+ */
+export const popupOf = (state, popupId) => state.popups[popupId] ?? {
   ticket: null,
   entry: null,
   reservationId: null,
 };
 
-const savePopup = (state, popupId, popup) => {
-  write({ ...state, popups: { ...state.popups, [popupId]: popup } });
+/**
+ * @param {Object} state
+ * @param {string} popupId
+ * @param {Object} popup
+ */
+export const savePopup = (state, popupId, popup) => {
+  saveState({ ...state, popups: { ...state.popups, [popupId]: popup } });
 };
 
-/** API-06의 상태 code */
-const statusOf = (state, popup, nowMs) => {
+/**
+ * 입장의 시각들. 제한 시간은 API-10을 처음 받은 때와 autoStartsAt 중 빠른 쪽에서 시작한다
+ * (03-api API-10). 시작 전이면 startedAtMs와 expiresAtMs가 null이다.
+ * @param {{ enteredAtMs: number, startedAtMs: number|null, limitMs?: number }} entry
+ * @param {number} nowMs
+ */
+export const entryTimes = (entry, nowMs) => {
+  const autoStartsAtMs = entry.enteredAtMs + AUTO_START_MS;
+  const autoStarted = nowMs >= autoStartsAtMs ? autoStartsAtMs : null;
+  const startedAtMs = entry.startedAtMs ?? autoStarted;
+  const limitMs = entry.limitMs ?? ENTRY_LIMIT_MS;
+  return {
+    autoStartsAtMs,
+    startedAtMs,
+    expiresAtMs: startedAtMs === null ? null : startedAtMs + limitMs,
+  };
+};
+
+/**
+ * API-06의 상태 code. 확정 예약이 만료된 입장 권한보다 먼저다.
+ * @param {Object} state
+ * @param {Object} popup popupOf의 값
+ * @param {number} nowMs
+ */
+export const statusOf = (state, popup, nowMs) => {
   if (popup.reservationId) return 'RESERVATION_CONFIRMED';
-  if (popup.entry) return 'ENTRY_GRANTED';
+  if (popup.entry) {
+    const { expiresAtMs } = entryTimes(popup.entry, nowMs);
+    return expiresAtMs !== null && nowMs >= expiresAtMs ? 'ENTRY_EXPIRED' : 'ENTRY_GRANTED';
+  }
   if (!popup.ticket) return 'NOT_QUEUED';
   if (currentNumber(state, nowMs) < popup.ticket.number) return 'QUEUE_WAITING';
   const deadline = calledAtMs(state, popup.ticket.number) + ENTRY_GRACE_MS;
@@ -93,18 +150,31 @@ const ticketView = (state, ticket, nowMs) => {
   };
 };
 
-const entryView = (popupId, entry, nowMs) => ({
-  popupId,
-  entryId: entry.entryId,
-  ticketId: entry.ticketId,
-  entryToken: entry.entryToken,
-  enteredAt: toKstIso(entry.enteredAtMs),
-  autoStartsAt: toKstIso(entry.enteredAtMs + AUTO_START_MS),
-  startedAt: null,
-  expiresAt: null,
-  remainingSeconds: null,
-  serverTime: toKstIso(nowMs),
-});
+/**
+ * 남은 초. 서버와 같이 올림한다 (03-api 1절 "만료 경계")
+ * @param {number} expiresAtMs
+ * @param {number} nowMs
+ */
+export const remainingSecondsOf = (expiresAtMs, nowMs) => {
+  return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
+};
+
+const entryView = (popupId, entry, nowMs) => {
+  const { autoStartsAtMs, startedAtMs, expiresAtMs } = entryTimes(entry, nowMs);
+  const started = startedAtMs !== null;
+  return {
+    popupId,
+    entryId: entry.entryId,
+    ticketId: entry.ticketId,
+    entryToken: entry.entryToken,
+    enteredAt: toKstIso(entry.enteredAtMs),
+    autoStartsAt: toKstIso(autoStartsAtMs),
+    startedAt: started ? toKstIso(startedAtMs) : null,
+    expiresAt: started ? toKstIso(expiresAtMs) : null,
+    remainingSeconds: started ? remainingSecondsOf(expiresAtMs, nowMs) : null,
+    serverTime: toKstIso(nowMs),
+  };
+};
 
 const myStatusBody = (state, popupId, nowMs) => {
   const popup = popupOf(state, popupId);
@@ -120,7 +190,24 @@ const myStatusBody = (state, popupId, nowMs) => {
   };
 };
 
-const fail = (status, code, message) => ({ status, body: errorBody(code, { message }) });
+/**
+ * 실패 결과 ({ status, body })
+ * @param {number} status
+ * @param {string} code
+ * @param {string} message
+ */
+export const fail = (status, code, message) => ({ status, body: errorBody(code, { message }) });
+
+const EXPIRED_MESSAGE = '예약 시간이 끝났어요. 예약하려면 다시 줄을 서 주세요.';
+
+const newEntry = (ticket, nowMs) => ({
+  entryId: `entry-${ticket.number}`,
+  ticketId: ticket.ticketId,
+  entryToken: `mock-entry-token-${ticket.number}`,
+  enteredAtMs: nowMs,
+  startedAtMs: null,
+  limitMs: entryLimit.ms,
+});
 
 const newTicket = (state, nowMs) => {
   const number = currentNumber(state, nowMs) + AHEAD;
@@ -133,7 +220,7 @@ const newTicket = (state, nowMs) => {
  * @param {number} nowMs 가짜 서버의 지금
  */
 export const myStatus = (popupId, nowMs) => {
-  const state = load(nowMs);
+  const state = loadState(nowMs);
   return { status: 200, body: myStatusBody(state, popupId, nowMs) };
 };
 
@@ -144,7 +231,7 @@ export const myStatus = (popupId, nowMs) => {
  * @param {number} nowMs
  */
 export const issueTicket = (popupId, body, nowMs) => {
-  const state = load(nowMs);
+  const state = loadState(nowMs);
   const popup = popupOf(state, popupId);
   const status = statusOf(state, popup, nowMs);
   if (status === 'RESERVATION_CONFIRMED') return fail(409, 'ALREADY_RESERVED', '이미 예약했어요.');
@@ -153,6 +240,15 @@ export const issueTicket = (popupId, body, nowMs) => {
     return { status: 200, body: myStatusBody(state, popupId, nowMs) };
   }
   const requeueFrom = body?.requeueFromTicketId;
+  // 예약 시간이 끝난 입장은 이전 번호표로 다시 줄 설 때만 새 번호표를 준다 (06 F-35)
+  if (status === 'ENTRY_EXPIRED') {
+    if (!requeueFrom) return fail(403, 'ENTRY_EXPIRED', EXPIRED_MESSAGE);
+    if (requeueFrom !== popup.ticket?.ticketId) {
+      return fail(409, 'QUEUE_TICKET_CHANGED', '번호표가 바뀌었어요.');
+    }
+    savePopup(state, popupId, { ...popup, ticket: newTicket(state, nowMs), entry: null });
+    return { status: 201, body: myStatusBody(loadState(nowMs), popupId, nowMs) };
+  }
   if (status === 'TURN_MISSED' && !requeueFrom) {
     return fail(409, 'TURN_MISSED', '이미 지나간 번호예요.');
   }
@@ -160,7 +256,7 @@ export const issueTicket = (popupId, body, nowMs) => {
     return fail(409, 'QUEUE_TICKET_CHANGED', '번호표가 바뀌었어요.');
   }
   savePopup(state, popupId, { ...popup, ticket: newTicket(state, nowMs) });
-  return { status: 201, body: myStatusBody(load(nowMs), popupId, nowMs) };
+  return { status: 201, body: myStatusBody(loadState(nowMs), popupId, nowMs) };
 };
 
 /**
@@ -169,7 +265,7 @@ export const issueTicket = (popupId, body, nowMs) => {
  * @param {number} nowMs
  */
 export const queueStatus = (popupId, nowMs) => {
-  const state = load(nowMs);
+  const state = loadState(nowMs);
   return {
     status: 200,
     body: {
@@ -190,7 +286,7 @@ export const queueStatus = (popupId, nowMs) => {
  * @param {number} nowMs
  */
 export const enter = (popupId, body, nowMs) => {
-  const state = load(nowMs);
+  const state = loadState(nowMs);
   const popup = popupOf(state, popupId);
   const status = statusOf(state, popup, nowMs);
   if (status === 'RESERVATION_CONFIRMED') {
@@ -199,18 +295,14 @@ export const enter = (popupId, body, nowMs) => {
       body: { code: 'RESERVATION_CONFIRMED', data: { reservationId: popup.reservationId } },
     };
   }
+  if (status === 'ENTRY_EXPIRED') return fail(403, 'ENTRY_EXPIRED', EXPIRED_MESSAGE);
   if (!popup.ticket) return fail(403, 'NO_TICKET', '번호표가 없어요.');
   if (body?.ticketId !== popup.ticket.ticketId) {
     return fail(409, 'QUEUE_TICKET_CHANGED', '번호표가 바뀌었어요.');
   }
   if (status === 'QUEUE_WAITING') return fail(403, 'NOT_YOUR_TURN', '아직 차례가 아니에요.');
   if (status === 'TURN_MISSED') return fail(409, 'TURN_MISSED', '이미 지나간 번호예요.');
-  const entry = popup.entry ?? {
-    entryId: `entry-${popup.ticket.number}`,
-    ticketId: popup.ticket.ticketId,
-    entryToken: `mock-entry-token-${popup.ticket.number}`,
-    enteredAtMs: nowMs,
-  };
+  const entry = popup.entry ?? newEntry(popup.ticket, nowMs);
   if (!popup.entry) savePopup(state, popupId, { ...popup, entry });
   return { status: 200, body: { code: 'ENTRY_GRANTED', data: entryView(popupId, entry, nowMs) } };
 };
@@ -221,10 +313,24 @@ export const enter = (popupId, body, nowMs) => {
  * @param {number} nowMs
  */
 export const seedMissedTicket = (popupId, nowMs) => {
-  const state = load(nowMs);
+  const state = loadState(nowMs);
   const popup = popupOf(state, popupId);
   if (popup.ticket || popup.entry || popup.reservationId) return;
   const number = currentNumber(state, nowMs) - (ENTRY_GRACE_MS / ADVANCE_MS) - 30;
   const ticket = { ticketId: `ticket-${number}`, number, issuedAtMs: nowMs - ENTRY_GRACE_MS * 2 };
   savePopup(state, popupId, { ...popup, ticket });
+};
+
+/**
+ * 예약 시나리오: 이 팝업에 방금 입장한 상태를 둔다. 이미 번호표나 입장, 예약이 있으면 두지 않는다.
+ * @param {string} popupId
+ * @param {number} nowMs
+ */
+export const seedEntry = (popupId, nowMs) => {
+  const state = loadState(nowMs);
+  const popup = popupOf(state, popupId);
+  if (popup.ticket || popup.entry || popup.reservationId) return;
+  const number = currentNumber(state, nowMs);
+  const ticket = { ticketId: `ticket-${number}`, number, issuedAtMs: nowMs - ENTRY_GRACE_MS / 2 };
+  savePopup(state, popupId, { ...popup, ticket, entry: newEntry(ticket, nowMs) });
 };
