@@ -14,7 +14,7 @@
 
 ## 2. 로컬 백엔드 띄우기 (Mac)
 
-백엔드 저장소는 프론트 저장소와 다른 폴더에 clone한다. **Claude Code는 백엔드 저장소의 파일을 고치지 않는다.** 아래 명령은 백엔드 담당자가 만든 Windows용 준비 앱이 하는 일을 Mac 명령으로 옮긴 것이다. Mac에서 검증하지 않았으므로, 실패하면 추측으로 고치지 말고 오류를 그대로 알린다.
+백엔드 저장소는 프론트 저장소와 다른 폴더에 clone한다. **Claude Code는 백엔드 저장소의 파일을 고치지 않는다.** 아래 명령은 백엔드 담당자가 만든 Windows용 준비 앱(`POPEYE-Local-Setup.exe`)이 하는 일을 Mac 명령으로 옮긴 것이다. 2026-12-15에 Apple Silicon Mac에서 백엔드 `main`(`c3e7fbb`)을 이 순서로 띄웠다. 실패하면 추측으로 고치지 말고 오류를 그대로 알린다.
 
 준비물: JDK 21, Docker Desktop, 백엔드 저장소(`gradlew`와 `compose.yaml`이 있는 폴더).
 
@@ -58,11 +58,25 @@ export REDIS_PORT=6379
 
 두 값은 로컬 테스트용이고 운영 정책이 아니다.
 
+Mac에서 해 보고 알게 된 것 (12-15):
+
+- **JDK 21이 꼭 있어야 한다.** 백엔드 `build.gradle`이 `toolchain 21`로 고정되어 있고 자동으로 받는 설정이 없다. 다른 버전(예: 25)만 있으면 빌드가 실패한다. IntelliJ의 Project Structure → SDKs → Download JDK로 받은 21도 Gradle이 찾는다 (`./gradlew -q javaToolchains`로 확인). 확인: `/usr/libexec/java_home -v 21`.
+- **Docker 명령의 위치:** Docker Desktop은 `docker` 명령을 `~/.docker/bin`에 두고 `~/.zprofile`에 PATH를 더한다. 설치 전에 연 터미널에서는 `docker`가 없다고 나오므로 새 터미널을 연다.
+- **TTL 형식:** `JWT_ACCESS_TOKEN_TTL`은 초 단위로 쓴다 (`120s`, `1800s`). 화면을 하나씩 볼 때는 `1800s`로 띄웠다.
+- **CORS 변수:** `AUTH_CORS_ALLOWED_ORIGINS`(쉼표로 구분한 출처)가 있다. 아래 3절의 프록시를 쓰면 필요 없다.
+- **대기열 앱:** `queue-app`은 8081 포트의 별도 앱이다. 12-15 기준 API가 없어 띄우지 않았다.
+- **걸린 시간:** 처음 `bootRun`은 Gradle 9.9.3과 의존성을 받는다. 받은 뒤에는 서버가 3초쯤에 뜬다 (`Started PopeyeBackendApplication in 3.26 seconds`).
+
 ## 3. 프론트에서 붙이기
 
-- API 주소는 `VITE_API_BASE_URL`로 받는다. 개인 설정은 `.env.development.local`에 두고 커밋하지 않는다.
-- 개발 서버에서는 Vite의 `server.proxy`로 API 경로를 `http://localhost:8080`에 넘긴다 (제안). 같은 출처가 되어 CORS 설정 없이 붙는다. 배포 환경의 CORS는 따로 확인해야 한다 (`06-open-questions.md` E-4).
-- 프록시 경로는 기본 경로를 확인한 뒤 정한다. 백엔드의 Swagger 경로가 `/auth/signup`으로 적혀 있어 `/api`가 붙는지 아직 모른다 (`06-open-questions.md` A-1).
+- **API 주소:** `VITE_API_BASE_URL`(기본 `/api`)로 받는다. 개인 설정은 `.env.development.local`에 두고 커밋하지 않는다.
+- **기본 경로:** 백엔드 경로에는 `/api`가 없다 (A-1, 12-15 확인). 프론트는 `/api`를 붙여 부른다.
+- **개발 서버 프록시:** `vite.config.js`의 `server.proxy`가 `/api`를 떼어 `http://localhost:8080`에 넘긴다. 같은 출처 요청이 되어 CORS 설정 없이 붙는다.
+  - `changeOrigin`은 켜지 않는다. 켜면 Host가 8080으로 바뀌어, 서버가 다른 출처 요청으로 보고 CORS 검사를 한다.
+  - 배포 환경에서 `/api`를 어디서 뗄지는 E-7, CORS는 E-4에서 정한다.
+- **MSW를 끄고 실제 서버로만 보기:** `.env.development.local`에 `VITE_USE_MOCK=false`를 넣고 개발 서버를 다시 띄운다.
+- **없는 경로에 주의:** 백엔드는 없는 경로에 404를 주지 않는다. 로그인 전에는 401, 로그인 뒤에는 403을 준다 (6절 4).
+  - 프록시나 기본 경로가 틀려도 404가 아니라 401이 온다. 로그인이 필요한 API는 로그인 화면으로 가고, 나머지는 실패 안내만 나와서 원인이 잘 보이지 않는다. 먼저 `/api/server-time`이 200인지 본다.
 
 ## 4. API 하나씩 옮기기
 
@@ -96,23 +110,53 @@ export const mockedApis = [
 
 | API | 설명 | 백엔드 | 프론트 |
 | --- | --- | --- | --- |
-| API-01 | 회원가입 | main에 있음 (12/12 담당자 확인) | 가짜 |
-| API-02 | 로그인 | main에 있음 (12/12 담당자 확인) | 가짜 |
-| API-03 | 팝업 목록 | 미확인 | 가짜 |
-| API-04 | 팝업 상세 | 미확인 | 가짜 |
-| API-05 | 서버 시각 | 미확인 | 가짜 |
-| API-06 | 이 팝업에서 내 상태 | 미확인 | 가짜 |
-| API-07 | 번호표 발급 | 미확인 | 가짜 |
-| API-08 | 현재 입장 번호 | 미확인 | 가짜 |
-| API-09 | 입장 | 미확인 | 가짜 |
-| API-10 | 예약 제한 시간 시작 | 미확인 | 가짜 |
-| API-11 | 시간대와 남은 자리 | 미확인 | 가짜 |
-| API-12 | 예약 | 미확인 | 가짜 |
-| API-13 | 예약 상세 | 미확인 | 가짜 |
-| API-14 | 내 예약 목록 | 미확인 | 가짜 |
-| API-15 | 팝업 등록 | 미확인 | 가짜 |
-| API-16 | 관리하는 팝업 목록 | 미확인 | 가짜 |
-| API-17 | 관리하는 팝업 상세 | 미확인 | 가짜 |
-| API-18 | 화면 오류 로그 | 미확인 | 가짜 |
+12-15의 "백엔드" 칸은 로컬에 띄운 `main`(`c3e7fbb`)의 Swagger와 실제 호출로 확인한 것이다.
 
-"프론트" 칸은 가짜 → 연결함(날짜) 순으로 바꾼다. 어긋난 곳이 있었으면 한 줄로 덧붙인다.
+| API | 설명 | 백엔드 | 프론트 |
+| --- | --- | --- | --- |
+| API-01 | 회원가입 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: **다름** (6절 2) |
+| API-02 | 로그인 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: **다름** (6절 1) |
+| API-03 | 팝업 목록 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: 같음 |
+| API-04 | 팝업 상세 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: 같음 (6절 6 참고) |
+| API-05 | 서버 시각 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: 같음 |
+| API-06 | 이 팝업에서 내 상태 | 없음 (12-15) | 가짜 |
+| API-07 | 번호표 발급 | 없음. `queue-app`에 API가 없음 (12-15) | 가짜 |
+| API-08 | 현재 입장 번호 | 없음 (12-15) | 가짜 |
+| API-09 | 입장 | 없음 (12-15) | 가짜 |
+| API-10 | 예약 제한 시간 시작 | 없음 (12-15) | 가짜 |
+| API-11 | 시간대와 남은 자리 | 경로만 있음. 501 `NOT_IMPLEMENTED` (12-15) | 가짜 |
+| API-12 | 예약 | 경로만 있음. 501 `NOT_IMPLEMENTED` (12-15) | 가짜 |
+| API-13 | 예약 상세 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: 같음 |
+| API-14 | 내 예약 목록 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: 같음 |
+| API-15 | 팝업 등록 | main에 있음 (12-15 호출 확인) | 가짜. 12-15 실제 서버 확인: **다름** (6절 3) |
+| API-16 | 관리하는 팝업 목록 | main에 없음. `feat/55-host-popup-list` 브랜치에 있음 (12-15) | 가짜 |
+| API-17 | 관리하는 팝업 상세 | 없음 (12-15) | 가짜 |
+| API-18 | 화면 오류 로그 | 없음 (12-15) | 가짜 |
+
+"프론트" 칸은 가짜 → 연결함(날짜) 순으로 바꾼다. 어긋난 곳이 있었으면 한 줄로 덧붙인다. "연결함"은 `mockedApis`에서 지운 뒤에 적는다. 12-15에는 지우지 않았다 (다른 곳이 풀리기 전이고, 백엔드를 띄우지 않으면 개발 서버에서 화면을 볼 수 없게 되므로).
+
+## 6. 어긋난 곳 (12-15, 9단계)
+
+MSW를 끄고(`VITE_USE_MOCK=false`) 개발 서버 프록시로 로컬 백엔드에 붙여 찾았다. 고치지 않았다. 누구에게 맞출지는 `06-open-questions.md` C-14~C-16에서 정한다.
+
+| # | API | 실제 서버 | 예시(`mocks/fixtures`)와 명세 | 화면에서 본 것 |
+| --- | --- | --- | --- | --- |
+| 1 | API-02 로그인 | 200 `{ accessToken, member: { memberId: 36, name } }`. `code`·`data` 껍데기가 없다. `memberId`가 숫자. `tokenType`, `expiresInSeconds`, `member.role`이 없다 | 200 `{ code: 'LOGIN_COMPLETED', data: { accessToken, tokenType, expiresInSeconds, member: { memberId: '101', name, role } } }` | 서버는 200인데 "처리하지 못했어요". 로그인되지 않는다. 로그인이 필요한 화면은 모두 볼 수 없다. `role`이 없으면 관리자 화면 가드(`requiresAdmin`)도 판단할 수 없다 |
+| 2 | API-01 회원가입 | 201 `{ memberId: 36 }`. 껍데기가 없고 숫자 | 201 `{ code: 'SIGNUP_COMPLETED', data: { memberId: '101' } }` | 서버는 201로 계정을 만들었는데 "처리하지 못했어요". 같은 이메일로 다시 보내면 서버는 409 `EMAIL_DUPLICATED`를 준다 (curl로 확인) |
+| 3 | API-15 팝업 등록 | 201·200 `{ popupId: '636' }`. 껍데기와 `createdAt`이 없다. 같은 키에 다른 본문은 409 `IDEMPOTENCY_KEY_CONFLICT`. `REQUEST_IN_PROGRESS`는 없다 | 201 `{ code: 'POPUP_CREATED', data: { popupId, createdAt } }`, 409 `IDEMPOTENCY_KEY_REUSED`, 409 `REQUEST_IN_PROGRESS` | 로그인이 안 돼 화면에서는 못 봤다. 코드상 등록은 되는데 "처리하지 못했어요"가 나온다 (`useCreateHostPopup.js`가 `code`를 본다) |
+| 4 | 없는 경로 | 로그인 전 401 `UNAUTHORIZED`, 로그인 뒤 403 `FORBIDDEN` (`anyRequest().denyAll()`). 다만 `GET /host/popups`는 405, `GET /host/popups/{id}`는 404이고 본문이 Spring 기본 모양 `{ timestamp, status, error, path }`이다 | 명세에 없음. 실패 본문은 `{ code, message, fieldErrors }` | API-06~10, 16~18이 생기기 전까지 생긴다. 로그인한 화면에서의 동작은 못 봤다 |
+| 5 | API-11, 12 | 501 `NOT_IMPLEMENTED` (입장 토큰 검증 연결 전) | 명세에 501 없음 | 대기열이 없어 예약 화면까지 갈 수 없다 |
+| 6 | API-04 상세 | `timeSlots`에 이미 시작한 시간대도 들어 있다 (팝업 12: 148개 중 5개, 14:29 기준) | 명세에 규칙 없음 (C-10) | 화면은 받은 대로 보여 준다 (12.15 12:00–12:30 등) |
+
+같은 것: API-03, 04, 05, 13, 14의 성공 모양. 모든 API의 실패 본문 `{ code, message, fieldErrors }`(4의 405·404 제외). API-15의 `fieldErrors` 경로(`timeSlots[0].endsAt`). 401의 `WWW-Authenticate: Bearer`. 조회 응답의 `Cache-Control: no-store`.
+
+화면에서 본 것 (MSW 끔, 로그인 안 함):
+
+| 화면 | 결과 |
+| --- | --- |
+| 팝업 목록 | 실제 팝업이 나온다 |
+| 팝업 상세 (오픈 전, 직접 등록한 636) | 서버 시각으로 남은 시간을 세고, 14:33에 새로고침 없이 "예약 중"으로 바뀌며 상세를 다시 조회했다 |
+| 팝업 상세 (예약 중, 12) | "로그인하고 줄 서기"가 나온다 |
+| 회원가입, 로그인 | 1, 2번 때문에 "처리하지 못했어요" |
+| 대기, 마이페이지, 예약 완료, 팝업 등록 | `/login?redirect=…`로 간다. 로그인한 뒤의 동작은 1번 때문에 확인하지 못했다 |
+| 로그인 만료(401 → 로그인 → 보던 화면) | 1번 때문에 확인하지 못했다 |
