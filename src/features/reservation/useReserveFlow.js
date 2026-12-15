@@ -306,9 +306,13 @@ export const useReserveFlow = (popupId) => {
     }
   }, { immediate: true });
 
-  /** 맨 위 안내 띠. 30초가 넘었거나 오프라인이면 FN-11, 보여줄 목록이 아직 없으면 다시 연결 안내 */
+  /**
+   * 맨 위 안내 띠. 30초가 넘었거나 오프라인이면 FN-11, 보여줄 목록이 아직 없으면 다시 연결 안내.
+   * 보낸 예약의 결과를 확인하는 동안에는 띄우지 않는다. 예약하기 버튼 위의 "예약 결과를 확인하고 있어요"가
+   * 먼저다 (04 4절). "아직 예약되지 않았어요"와 함께 보이면 서로 어긋난다 (06-open-questions F-59)
+   */
   const notice = computed(() => {
-    if (phase.value === 'leaving') return null;
+    if (phase.value === 'leaving' || holding.value) return null;
     if (connection.notice.value) return connection.notice.value;
     const nothingToShow = phase.value === 'checking' || timeSlots.value.length === 0;
     return connection.failing.value && nothingToShow ? RECONNECTING_NOTICE : null;
