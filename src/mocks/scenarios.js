@@ -10,6 +10,7 @@ import {
 } from './fixtures/responses.js';
 import {
   API_BASE,
+  createHostPopupFromRequest,
   mockNowMs,
   mockServerTime,
   replyPage,
@@ -19,6 +20,7 @@ import {
   reserveFromRequest,
   withServerTime,
 } from './handlers.js';
+import { resetHostModel } from './hostModel.js';
 import {
   resetQueueModel,
   seedEntry,
@@ -48,6 +50,8 @@ const TIME_SLOTS_URL = `${API_BASE}/popups/:popupId/time-slots`;
 const RESERVATIONS_URL = `${API_BASE}/popups/:popupId/reservations`;
 const RESERVATION_URL = `${API_BASE}/reservations/:reservationId`;
 const MY_RESERVATIONS_URL = `${API_BASE}/members/me/reservations`;
+const HOST_POPUPS_URL = `${API_BASE}/host/popups`;
+const HOST_POPUP_URL = `${API_BASE}/host/popups/:popupId`;
 
 const MANY_POPUPS_COUNT = 45;
 const OPENING_SOON_MS = 30 * 1000;
@@ -244,6 +248,12 @@ const closeChosenSlot = async ({ params, request }) => {
 // reserve-timeout-saved, reserve-in-progress: 서버는 예약을 저장했지만 응답이 다르다
 const saveThen = (respond) => async ({ params, request }) => {
   await reserveFromRequest(params.popupId, request.clone());
+  return respond();
+};
+
+// host-create-timeout, host-create-in-progress: 서버는 팝업을 저장했지만 응답이 다르다
+const saveHostThen = (respond) => async ({ request }) => {
+  await createHostPopupFromRequest(request.clone());
   return respond();
 };
 
@@ -540,6 +550,54 @@ export const SCENARIOS = {
       )),
     ],
   },
+
+  // 팝업 관리 (8단계). 목록과 상세의 실패는 busy, timeout, network-down으로 본다
+  'host-empty': {
+    description: '관리하는 팝업 목록(API-16)이 빈 목록',
+    handlers: [
+      http.get(HOST_POPUPS_URL, () => HttpResponse.json({
+        code: 'HOST_POPUP_LIST',
+        data: pageOf([]),
+      })),
+    ],
+  },
+  'host-popup-not-found': {
+    description: '관리하는 팝업 상세(API-17)가 404 POPUP_NOT_FOUND (다른 회원의 팝업)',
+    handlers: [
+      http.get(HOST_POPUP_URL, failJson(404, 'POPUP_NOT_FOUND', '찾을 수 없는 팝업이에요.')),
+    ],
+  },
+  'host-create-invalid': {
+    description: '팝업 등록(API-15)이 400 VALIDATION_FAILED (operationEndDate, timeSlots[0].endsAt)',
+    handlers: [
+      http.post(HOST_POPUPS_URL, () => HttpResponse.json(
+        errorBody('VALIDATION_FAILED', {
+          message: '입력한 내용을 확인해 주세요.',
+          fieldErrors: [
+            { field: 'operationEndDate', reason: '종료일은 시작일과 같거나 늦어야 해요.' },
+            { field: 'timeSlots[0].endsAt', reason: '종료 시각은 시작 시각보다 늦어야 해요.' },
+          ],
+        }),
+        { status: 400 },
+      )),
+    ],
+  },
+  'host-create-busy': {
+    description: '팝업 등록(API-15)이 503(HTML)을 두 번 준 뒤 정상',
+    handlers: [http.post(HOST_POPUPS_URL, failTimes(2, busyHtml))],
+  },
+  'host-create-timeout': {
+    description: '팝업 등록(API-15) 첫 요청은 서버가 저장한 뒤 응답 없음(시간 초과), 그다음은 정상',
+    handlers: [http.post(HOST_POPUPS_URL, failTimes(1, saveHostThen(hang)))],
+  },
+  'host-create-in-progress': {
+    description: '팝업 등록(API-15) 첫 요청은 서버가 저장하고 409 REQUEST_IN_PROGRESS',
+    handlers: [
+      http.post(HOST_POPUPS_URL, failTimes(1, saveHostThen(
+        failJson(409, 'REQUEST_IN_PROGRESS', '등록을 처리하고 있어요.'),
+      ))),
+    ],
+  },
 };
 
 /**
@@ -552,6 +610,7 @@ export const selectScenario = (search = window.location.search) => {
   if (requested === 'off') {
     sessionStorage.removeItem(STORAGE_KEY);
     resetQueueModel();
+    resetHostModel();
   }
   if (requested && requested !== 'off') sessionStorage.setItem(STORAGE_KEY, requested);
 

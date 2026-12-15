@@ -1,6 +1,379 @@
+<script setup>
+import {
+  computed,
+  nextTick,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
+import { UNKNOWN_ERROR_MESSAGE } from '@/shared/api/errors.js';
+import { serverClock } from '@/shared/time/serverClock.js';
+import AppIcon from '@/shared/ui/AppIcon.vue';
+import BaseButton from '@/shared/ui/BaseButton.vue';
+import ButtonLink from '@/shared/ui/ButtonLink.vue';
+import FieldError from '@/shared/ui/FieldError.vue';
+import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import TextField from '@/shared/ui/TextField.vue';
+import HostTimeSlotRows from './HostTimeSlotRows.vue';
+import { maxVisitors } from './hostFormat.js';
+import {
+  HOST_POPUP_FIELDS,
+  capacitySummary,
+  emptyTimeSlot,
+  fromServerErrors,
+  hasErrors,
+  toHostPopupBody,
+  validateHostPopup,
+} from './hostPopupForm.js';
+import { UNCERTAIN_MESSAGE, useCreateHostPopup } from './useCreateHostPopup.js';
+
+// FN-13 팝업 등록 (docs/02-screens.md). 시안 HostNew, HostNewError.
+// 화면에서 먼저 검사하고, 서버가 거절하면 fieldErrors를 같은 칸 아래에 보여준다. 입력은 지우지 않는다.
+// 제출과 재전송 규칙은 useCreateHostPopup.js에 있다.
+
+/** 틀린 칸이 있을 때 위쪽 띠 (시안 HostNewError) */
+const INVALID_NOTICE = Object.freeze({
+  tone: 'error',
+  title: '입력한 내용을 확인해 주세요',
+  description: '입력한 내용은 그대로 있어요. 표시한 칸을 고치고 다시 등록해 주세요.',
+});
+
+const ERROR_FIELDS = [...HOST_POPUP_FIELDS, 'timeSlots'];
+const SECTION_CLASS = 'flex flex-col gap-[18px] rounded-card border border-border bg-surface p-7';
+const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
+const ROW_CLASS = 'grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
+
+const rowIds = { next: 1 };
+const newRow = () => {
+  const row = emptyTimeSlot(rowIds.next);
+  rowIds.next += 1;
+  return row;
+};
+
+const form = reactive({
+  name: '',
+  location: '',
+  description: '',
+  operationStartDate: '',
+  operationEndDate: '',
+  bookingOpensAt: '',
+  maxCompanions: '',
+  timeSlots: [newRow()],
+});
+
+const errors = reactive(Object.fromEntries(ERROR_FIELDS.map((field) => [field, ''])));
+/** 행 id별 { message, invalid } */
+const rowErrors = ref({});
+/** 칸을 찾지 못한 서버의 문구 */
+const restErrors = ref([]);
+const showInvalid = ref(false);
+
+const {
+  busy,
+  uncertain,
+  failureMessage,
+  notice,
+  submit,
+  discardKey,
+} = useCreateHostPopup();
+
+// 입력을 하나라도 고치면 다음 등록은 새 키로 보낸다 (04 4절 "입력을 고치기 전까지는 같은 키")
+watch(form, discardKey, { deep: true });
+
+// 값을 고치면 그 칸의 오류를 지운다. 입력한 값은 지우지 않는다
+HOST_POPUP_FIELDS.forEach((field) => {
+  watch(() => form[field], () => {
+    errors[field] = '';
+  });
+});
+
+const withoutRow = (id) => Object.fromEntries(
+  Object.entries(rowErrors.value).filter(([key]) => Number(key) !== id),
+);
+
+const updateRow = (id, field, value) => {
+  const row = form.timeSlots.find((item) => item.id === id);
+  if (!row) return;
+  row[field] = value;
+  rowErrors.value = withoutRow(id);
+};
+
+const focusById = (id) => {
+  document.getElementById(id)?.focus();
+};
+
+const addRow = async () => {
+  const row = newRow();
+  form.timeSlots.push(row);
+  errors.timeSlots = '';
+  await nextTick();
+  focusById(`host-slot-${row.id}-date`);
+};
+
+// 행 번호가 바뀌므로 "N번 시간대와 겹쳐요" 같은 문구를 남기지 않는다. 다음 등록 때 다시 검사한다
+const removeRow = (id) => {
+  form.timeSlots = form.timeSlots.filter((row) => row.id !== id);
+  rowErrors.value = {};
+};
+
+const capacityNotice = computed(() => {
+  const summary = capacitySummary(form);
+  if (!summary) return null;
+  const { capacity, companions } = summary;
+  return {
+    title: `한 시간대에 최대 ${maxVisitors(capacity, companions)}명이 와요`,
+    description: `정원 ${capacity}건 × (1 + 최대 동반 인원 ${companions}명)으로 계산했어요.`,
+  };
+});
+
+/** 틀린 첫 칸의 id. 화면 순서대로 찾는다 */
+const firstInvalidId = (found) => {
+  const field = HOST_POPUP_FIELDS.find((name) => found.fields[name]);
+  if (field) return `host-${field}`;
+  const row = form.timeSlots.find((item) => found.rows[item.id]);
+  if (row) return `host-slot-${row.id}-${found.rows[row.id].invalid[0] ?? 'date'}`;
+  return found.fields.timeSlots ? 'host-add-slot' : null;
+};
+
+const showErrors = (found) => {
+  ERROR_FIELDS.forEach((field) => {
+    errors[field] = found.fields[field] ?? '';
+  });
+  rowErrors.value = found.rows;
+  showInvalid.value = hasErrors(found) || restErrors.value.length > 0;
+  const id = firstInvalidId(found);
+  if (id) focusById(id);
+};
+
+const register = async () => {
+  if (busy.value) return;
+  restErrors.value = [];
+  const found = validateHostPopup(form, serverClock.now());
+  showErrors(found);
+  if (hasErrors(found)) return;
+
+  // 서버의 timeSlots[i]는 보낼 때의 순서다
+  const sentRows = [...form.timeSlots];
+  const result = await submit(toHostPopupBody(form));
+  if (!result) return;
+  const fromServer = fromServerErrors(result.fieldErrors, sentRows);
+  const nothingMatched = !hasErrors(fromServer) && fromServer.rest.length === 0;
+  restErrors.value = nothingMatched ? [UNKNOWN_ERROR_MESSAGE] : fromServer.rest;
+  showErrors(fromServer);
+};
+</script>
+
 <template>
-  <!-- 빈 화면. 해당 단계에서 docs/02-screens.md를 보고 만든다. -->
-  <h1 class="text-[26px] leading-[1.3] font-bold tracking-[-0.02em]">
-    팝업 등록
-  </h1>
+  <div class="mx-auto flex w-full max-w-[800px] flex-col gap-7">
+    <RouterLink
+      :to="{ name: 'host-popup-list' }"
+      class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
+        text-text-sub"
+    >
+      <AppIcon
+        name="chevron-left"
+        :size="18"
+      />
+      <span>팝업 관리</span>
+    </RouterLink>
+    <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+      팝업 등록
+    </h1>
+
+    <NoticeBand
+      v-if="showInvalid"
+      :tone="INVALID_NOTICE.tone"
+      :title="INVALID_NOTICE.title"
+      :description="INVALID_NOTICE.description"
+    >
+      <p
+        v-for="reason in restErrors"
+        :key="reason"
+        class="text-sm"
+      >
+        {{ reason }}
+      </p>
+    </NoticeBand>
+
+    <form
+      class="flex flex-col gap-7"
+      novalidate
+      @submit.prevent="register"
+    >
+      <!-- 보내는 동안에는 입력을 잠근다. 보낸 본문과 화면이 달라지지 않게 -->
+      <fieldset
+        class="m-0 flex min-w-0 flex-col gap-7 border-0 p-0"
+        :disabled="busy"
+      >
+        <section :class="SECTION_CLASS">
+          <h2 :class="SECTION_TITLE_CLASS">
+            기본 정보
+          </h2>
+          <TextField
+            id="host-name"
+            v-model="form.name"
+            label="이름"
+            :error="errors.name"
+          />
+          <TextField
+            id="host-location"
+            v-model="form.location"
+            label="장소"
+            :error="errors.location"
+          />
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <label
+              for="host-description"
+              class="text-sm font-semibold"
+            >
+              소개
+            </label>
+            <textarea
+              id="host-description"
+              v-model="form.description"
+              rows="3"
+              :aria-invalid="errors.description ? 'true' : undefined"
+              :aria-describedby="errors.description ? 'host-description-error' : undefined"
+              class="min-h-24 w-full min-w-0 resize-y rounded-button border bg-surface px-3.5 py-3
+                text-base leading-normal text-text focus-visible:outline-2
+                focus-visible:-outline-offset-1 focus-visible:outline-primary-text"
+              :class="errors.description ? 'border-danger-border' : 'border-border-strong'"
+            />
+            <FieldError
+              v-if="errors.description"
+              id="host-description-error"
+              :message="errors.description"
+            />
+          </div>
+        </section>
+
+        <section :class="SECTION_CLASS">
+          <h2 :class="SECTION_TITLE_CLASS">
+            일정과 인원
+          </h2>
+          <div :class="ROW_CLASS">
+            <TextField
+              id="host-operationStartDate"
+              v-model="form.operationStartDate"
+              label="운영 시작일"
+              placeholder="YYYY.MM.DD"
+              :error="errors.operationStartDate"
+            />
+            <TextField
+              id="host-operationEndDate"
+              v-model="form.operationEndDate"
+              label="운영 종료일"
+              placeholder="YYYY.MM.DD"
+              :error="errors.operationEndDate"
+            />
+          </div>
+          <div :class="ROW_CLASS">
+            <TextField
+              id="host-bookingOpensAt"
+              v-model="form.bookingOpensAt"
+              label="예약 오픈 시각"
+              placeholder="YYYY.MM.DD HH:MM"
+              hint="가장 이른 방문 시간대보다 빨라야 해요"
+              :error="errors.bookingOpensAt"
+            />
+            <TextField
+              id="host-maxCompanions"
+              v-model="form.maxCompanions"
+              label="최대 동반 인원"
+              inputmode="numeric"
+              hint="예약자 한 명이 함께 올 수 있는 인원. 0명도 돼요"
+              :error="errors.maxCompanions"
+            />
+          </div>
+        </section>
+
+        <section :class="SECTION_CLASS">
+          <div class="flex flex-col gap-1">
+            <h2 :class="SECTION_TITLE_CLASS">
+              방문 시간대
+            </h2>
+            <p class="text-sm text-text-sub">
+              하나 이상 추가해 주세요. 운영 기간 안에서 서로 겹치지 않아야 해요.
+            </p>
+          </div>
+          <HostTimeSlotRows
+            v-if="form.timeSlots.length > 0"
+            :rows="form.timeSlots"
+            :errors="rowErrors"
+            @update="updateRow"
+            @remove="removeRow"
+          />
+          <FieldError
+            v-if="errors.timeSlots"
+            id="host-timeSlots-error"
+            :message="errors.timeSlots"
+          />
+          <div class="flex">
+            <button
+              id="host-add-slot"
+              type="button"
+              class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2
+                rounded-button border border-border-strong bg-surface px-4 text-[15px]
+                font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2
+                focus-visible:outline-primary-text"
+              :aria-describedby="errors.timeSlots ? 'host-timeSlots-error' : undefined"
+              @click="addRow"
+            >
+              <AppIcon
+                name="plus"
+                :size="18"
+              />
+              <span>시간대 추가</span>
+            </button>
+          </div>
+          <NoticeBand
+            v-if="capacityNotice"
+            :title="capacityNotice.title"
+            :description="capacityNotice.description"
+          />
+        </section>
+      </fieldset>
+
+      <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
+      <NoticeBand
+        v-if="notice"
+        :tone="notice.tone"
+        :title="notice.title"
+        :description="notice.description"
+      />
+      <NoticeBand
+        v-else-if="uncertain"
+        :title="UNCERTAIN_MESSAGE"
+      >
+        <RouterLink
+          :to="{ name: 'host-popup-list' }"
+          class="self-start text-sm font-semibold text-primary-text underline
+            hover:text-primary-text-hover"
+        >
+          팝업 관리 목록
+        </RouterLink>
+      </NoticeBand>
+      <NoticeBand
+        v-else-if="failureMessage"
+        tone="error"
+        :title="failureMessage"
+      />
+
+      <div class="flex flex-wrap justify-end gap-2.5">
+        <ButtonLink
+          :to="{ name: 'host-popup-list' }"
+          variant="secondary"
+        >
+          취소
+        </ButtonLink>
+        <BaseButton
+          type="submit"
+          :busy="busy"
+          busy-text="등록하고 있어요"
+        >
+          등록하기
+        </BaseButton>
+      </div>
+    </form>
+  </div>
 </template>

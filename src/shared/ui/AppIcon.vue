@@ -18,6 +18,8 @@ defineProps({
       'search',
       'chevron-left',
       'chevron-right',
+      'plus',
+      'trash',
     ].includes(value),
   },
   size: {
@@ -116,6 +118,14 @@ defineProps({
     <path
       v-else-if="name === 'chevron-right'"
       d="M9.5 6l6 6-6 6"
+    />
+    <path
+      v-else-if="name === 'plus'"
+      d="M12 5v14M5 12h14"
+    />
+    <path
+      v-else-if="name === 'trash'"
+      d="M5 7h14M9.5 7V5h5v2M7 7l.8 12h8.4L17 7"
     />
     <path
       v-else
