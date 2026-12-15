@@ -5,6 +5,13 @@ import {
   SUCCESS,
   errorBody,
 } from './fixtures/responses.js';
+import {
+  createHostPopup,
+  hostPopupDetail,
+  hostPopupList,
+  publicDetails,
+  publicSummaries,
+} from './hostModel.js';
 import { mockedApis } from './mockedApis.js';
 import { toKstIso } from './mockTime.js';
 import {
@@ -23,7 +30,9 @@ import {
 
 // API ID별 핸들러. 응답은 mocks/fixtures의 예시를 그대로 돌려준다.
 // 줄 서기, 대기, 입장(API-06~09)은 움직이는 가짜 대기열(queueModel.js)이,
-// 예약 제한 시간, 시간대, 예약, 예약 조회(API-10~14)는 가짜 예약 서버(reservationModel.js)가 답한다.
+// 예약 제한 시간, 시간대, 예약, 예약 조회(API-10~14)는 가짜 예약 서버(reservationModel.js)가,
+// 팝업 등록과 관리하는 팝업(API-15~17)은 가짜 등록 서버(hostModel.js)가 답한다.
+// 등록한 팝업은 공개 목록과 상세(API-03, 04)에도 나온다.
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const url = (path) => `${API_BASE}${path}`;
@@ -153,14 +162,38 @@ export const reserveFromRequest = async (popupId, request) => {
   }, mockNowMs());
 };
 
+/**
+ * API-15 요청을 가짜 등록 서버로 넘긴다. 시나리오가 응답 대신 저장만 할 때도 쓴다.
+ * 본문을 읽으므로 이어서 다른 핸들러가 답해야 하면 request.clone()을 넘긴다.
+ * @param {Request} request
+ * @returns {Promise<{ status: number, body: Object }>}
+ */
+export const createHostPopupFromRequest = async (request) => createHostPopup(
+  await readJson(request),
+  request.headers.get('Idempotency-Key'),
+  mockNowMs(),
+);
+
+/** 공개 목록의 순서: 예약 오픈 시각이 빠른 순, 같으면 popupId 순 (03-api API-03) */
+const byOpensAt = (items) => [...items].sort((a, b) => {
+  return Date.parse(a.bookingOpensAt) - Date.parse(b.bookingOpensAt)
+    || a.popupId.localeCompare(b.popupId);
+});
+
 const handlersByApi = {
   'API-01': [http.post(url('/auth/signup'), reply('API-01'))],
   'API-02': [http.post(url('/auth/login'), reply('API-02'))],
   'API-03': [
-    http.get(url('/popups'), ({ request }) => replyPopupPage(POPUP_SUMMARIES, request)),
+    http.get(url('/popups'), ({ request }) => replyPopupPage(
+      byOpensAt([...POPUP_SUMMARIES, ...publicSummaries(mockNowMs())]),
+      request,
+    )),
   ],
   'API-04': [
-    http.get(url('/popups/:popupId'), ({ params }) => replyPopupDetail(params.popupId)),
+    http.get(url('/popups/:popupId'), ({ params }) => replyPopupDetail(
+      params.popupId,
+      { ...POPUP_DETAILS, ...publicDetails(mockNowMs()) },
+    )),
   ],
   'API-05': [http.get(url('/server-time'), replyServerTime)],
   'API-06': [
@@ -210,9 +243,23 @@ const handlersByApi = {
       request,
     )),
   ],
-  'API-15': [http.post(url('/host/popups'), reply('API-15'))],
-  'API-16': [http.get(url('/host/popups'), reply('API-16'))],
-  'API-17': [http.get(url('/host/popups/:popupId'), reply('API-17'))],
+  'API-15': [
+    http.post(url('/host/popups'), async ({ request }) => fromModel(
+      await createHostPopupFromRequest(request),
+    )),
+  ],
+  'API-16': [
+    http.get(url('/host/popups'), ({ request }) => replyPage(
+      'HOST_POPUP_LIST',
+      hostPopupList(mockNowMs()),
+      request,
+    )),
+  ],
+  'API-17': [
+    http.get(url('/host/popups/:popupId'), ({ params }) => fromModel(
+      hostPopupDetail(params.popupId, mockNowMs()),
+    )),
+  ],
   'API-18': [http.post(url('/client-errors'), reply('API-18'))],
 };
 
