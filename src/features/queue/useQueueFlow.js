@@ -7,7 +7,7 @@ import {
   watch,
 } from 'vue';
 import { useRouter } from 'vue-router';
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import {
   API,
   enter,
@@ -44,6 +44,7 @@ const STAYING_CODES = ['QUEUE_WAITING', 'QUEUE_READY', 'TURN_MISSED'];
  */
 export const useQueueFlow = (popupId) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const entryStore = useEntryStore();
 
   // 내 상태 (API-06). 흐름 조회라 실패하면 queryClient 기본값대로 다시 조회하고 마지막 값을 둔다
@@ -171,6 +172,17 @@ export const useQueueFlow = (popupId) => {
       entryFailure.markSucceeded();
       if (response.code === 'ENTRY_GRANTED' && typeof response.data?.entryToken === 'string') {
         entryStore.save(id, response.data);
+        // 예약 화면이 들어오자마자 API-06을 또 부르지 않게 내 상태를 입장함으로 바꿔 둔다 (04 7절)
+        queryClient.setQueryData(['me', id], {
+          code: 'ENTRY_GRANTED',
+          data: {
+            popupId: id,
+            ticket: ticket.value,
+            entry: response.data,
+            reservationId: null,
+            serverTime: response.data.serverTime,
+          },
+        });
         router.replace({ name: 'reserve', params: { popupId: id } });
         return;
       }
