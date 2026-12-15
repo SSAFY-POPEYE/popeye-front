@@ -57,6 +57,33 @@ export const OFFLINE_NOTICE = Object.freeze({
 });
 
 /**
+ * 연결이 끊겨 vue-query가 조회를 멈춘 동안인가.
+ * vue-query는 offline 이벤트 뒤로 조회를 보내지 않고 멈춘다(networkMode 'online', 기본값).
+ * 보내지 않으니 실패 횟수가 늘지 않는다. 그래서 멈춘 조회도 실패가 이어지는 작업으로 본다
+ * (06-open-questions F-57). 연결이 돌아오면 vue-query가 멈춘 조회를 이어서 보낸다.
+ * @param {{ fetchStatus: import('vue').Ref<string> }} query useQuery의 결과
+ * @returns {boolean}
+ */
+export const isQueryPaused = (query) => query.fetchStatus.value === 'paused';
+
+/**
+ * 화면 조회(목록, 상세, 마이페이지 등)의 오프라인 안내. 지금 보려는 내용을 받지 못한 채 멈춰 있을 때만
+ * 보여준다. 다른 쪽을 고르는 동안 앞 쪽 목록(placeholderData)이 남아 있어도 안내한다.
+ * 이미 받은 내용을 다시 조회하다 멈춘 것이면 그대로 두고 안내를 얹지 않는다.
+ * @param {{
+ *   fetchStatus: import('vue').Ref<string>,
+ *   data: import('vue').Ref<unknown>,
+ *   isPlaceholderData: import('vue').Ref<boolean>,
+ * }} query useQuery의 결과
+ * @returns {import('vue').ComputedRef<typeof OFFLINE_NOTICE | null>}
+ */
+export const usePausedNotice = (query) => computed(() => {
+  if (!isQueryPaused(query)) return null;
+  const received = query.data.value !== undefined && !query.isPlaceholderData.value;
+  return received ? null : OFFLINE_NOTICE;
+});
+
+/**
  * 브라우저가 알려 주는 연결 상태. 컴포넌트가 사라지면 이벤트를 뗀다.
  * @returns {Readonly<import('vue').Ref<boolean>>}
  */

@@ -13,7 +13,9 @@ import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
+import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
+import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useJoinQueue } from '@/features/queue/useJoinQueue.js';
 import PopupBookingPanel from './PopupBookingPanel.vue';
 import PopupVisitSlots from './PopupVisitSlots.vue';
@@ -41,6 +43,8 @@ const {
   refetch,
 } = popupDetail;
 const loadFailed = useLoadFailed(popupDetail);
+// 연결이 끊겨 받은 상세 없이 멈춰 있으면 오프라인 안내 (FN-11, F-57)
+const offlineNotice = usePausedNotice(popupDetail);
 
 // 로그인했으면 상세를 받은 뒤 한 번 불러 "이미 예약함"을 안다 (06-open-questions C-9).
 // 없는 팝업에는 부르지 않는다. 응답 전이거나 실패하면 "줄 서기" 쪽으로 그린다.
@@ -208,6 +212,12 @@ const retry = () => {
         팝업 목록으로
       </ButtonLink>
     </EmptyState>
+
+    <NoticeBand
+      v-else-if="offlineNotice"
+      :tone="offlineNotice.tone"
+      :title="offlineNotice.title"
+    />
 
     <LoadFailed
       v-else-if="loadFailed"

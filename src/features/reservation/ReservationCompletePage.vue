@@ -6,6 +6,8 @@ import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
+import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import { useReservation } from './reservationQueries.js';
 
@@ -24,6 +26,8 @@ const {
   refetch,
 } = reservationQuery;
 const loadFailed = useLoadFailed(reservationQuery);
+// 연결이 끊겨 받은 예약 없이 멈춰 있으면 오프라인 안내 (FN-11, F-57)
+const offlineNotice = usePausedNotice(reservationQuery);
 
 // 없는 예약과 다른 회원의 예약은 같은 응답이다 (03-api API-13)
 const notFound = computed(() => error.value?.code === 'RESERVATION_NOT_FOUND');
@@ -108,6 +112,12 @@ const retry = () => {
         마이페이지로
       </ButtonLink>
     </EmptyState>
+
+    <NoticeBand
+      v-else-if="offlineNotice"
+      :tone="offlineNotice.tone"
+      :title="offlineNotice.title"
+    />
 
     <LoadFailed
       v-else-if="loadFailed"

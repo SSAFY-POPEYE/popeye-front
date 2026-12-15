@@ -7,7 +7,9 @@ import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
+import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
+import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import MyReservationItem from './MyReservationItem.vue';
 import { useMyReservations } from './myQueries.js';
@@ -33,6 +35,8 @@ const {
   refetch,
 } = reservationList;
 const loadFailed = useLoadFailed(reservationList);
+// 연결이 끊겨 이 쪽의 목록을 받지 못하고 멈춰 있으면 오프라인 안내 (FN-11, F-57)
+const offlineNotice = usePausedNotice(reservationList);
 
 const items = computed(() => (Array.isArray(data.value?.items) ? data.value.items : []));
 const totalPages = computed(() => data.value?.totalPages ?? 0);
@@ -73,6 +77,11 @@ const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]
       <h2 :class="SECTION_TITLE_CLASS">
         내 예약
       </h2>
+      <NoticeBand
+        v-if="offlineNotice"
+        :tone="offlineNotice.tone"
+        :title="offlineNotice.title"
+      />
       <template v-if="data">
         <template v-if="items.length > 0">
           <ul

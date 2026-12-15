@@ -20,7 +20,7 @@ import { resolveMyStatus } from '@/shared/api/myStatus.js';
 import { isRetryableFor, retryUntilDone } from '@/shared/api/retryPolicy.js';
 import { useEntryStore } from '@/shared/auth/entryStore.js';
 import { MY_STATUS_REUSE_MS, QUEUE_POLL_MS } from '@/shared/config.js';
-import { FAILURE_STAGE, useFailureNotice } from '@/shared/ui/failureNotice.js';
+import { FAILURE_STAGE, isQueryPaused, useFailureNotice } from '@/shared/ui/failureNotice.js';
 
 // 대기 화면의 흐름 (docs/02-screens.md FN-06·FN-07, docs/04-resilience.md 6절).
 // features/queue는 다른 기능 폴더를 불러오지 않는다 (개선 후보 P1).
@@ -124,11 +124,13 @@ export const useQueueFlow = (popupId) => {
     if (startNumber.value === null && Number.isInteger(value)) startNumber.value = value;
   }, { immediate: true });
 
-  // 장애 안내 (FN-11 "대기 중"). 내 상태나 현재 번호 조회가 실패하는 동안, 그리고 입장 요청이 실패하는 동안
+  // 장애 안내 (FN-11 "대기 중"). 내 상태나 현재 번호 조회가 실패하는 동안, 그리고 입장 요청이 실패하는 동안.
+  // 연결이 끊겨 조회가 멈춘 동안도 실패로 본다 (F-57)
   const connection = useFailureNotice(FAILURE_STAGE.WAITING);
   const entryFailure = useFailureNotice(FAILURE_STAGE.WAITING);
   const connectionFailing = computed(() => {
-    return me.failureCount.value > 0 || queueStatus.failureCount.value > 0;
+    return me.failureCount.value > 0 || queueStatus.failureCount.value > 0
+      || isQueryPaused(me) || isQueryPaused(queueStatus);
   });
   watch(connectionFailing, (value) => {
     if (value) {
