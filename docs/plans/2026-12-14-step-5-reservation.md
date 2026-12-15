@@ -1,7 +1,7 @@
 # step-5 예약 계획 (FN-08 예약하기, FN-09 예약 제한 시간)
 
 - 작성일: 2026-12-14
-- 상태: 승인됨
+- 상태: 완료 (커밋과 PR 전)
 - 브랜치: `feat-reservation` (`dev`에서 분기. 로컬 `dev`는 원격 `e72870b`(PR #6 합친 뒤)로 빨리 감기해 둠)
 - 관련 문서: `docs/02-screens.md` FN-08·09·11 / `docs/03-api.md` API-06·09~12, 2·4절 / `docs/04-resilience.md` 4·5·7·8·10·12·14절 / `docs/05-design.md` / `docs/06-open-questions.md` A-5, C-8, F-36~39 / 시안 Reserve, ReserveLastMinute, ReserveJustClosed, ReserveSubmitting, ReserveUnstable, ReserveSoldOut, ReserveExpired
 
@@ -121,12 +121,12 @@
 ## 구현 순서
 
 - [x] 1. `dev` 빨리 감기, `feat-reservation` 만들기, 이 계획 저장, 4단계 계획 상태 고침
-- [ ] 2. `queryData.js`, `loadFailed.js`, `popupQueries.js`, `headerContext.js` (옮기기만)
-- [ ] 3. `kst.js`, `ProgressBar.vue`
-- [ ] 4. 가짜 서버 모형, 핸들러, 시나리오
-- [ ] 5. `useQueueFlow.js` 캐시 한 줄
-- [ ] 6. `useReserveFlow.js`, `useReserveSubmit.js`, 화면 조각, `ReservePage.vue`
-- [ ] 7. 검증, 06 F와 05-design 기록, 계획 문서 상태 갱신
+- [x] 2. `queryData.js`, `loadFailed.js`, `popupQueries.js`, `headerContext.js` (옮기기만)
+- [x] 3. `kst.js`, `ProgressBar.vue`
+- [x] 4. 가짜 서버 모형, 핸들러, 시나리오
+- [x] 5. `useQueueFlow.js` 캐시 한 줄
+- [x] 6. `useReserveFlow.js`, `useReserveSubmit.js`, 화면 조각, `ReservePage.vue`
+- [x] 7. 검증, 06 F와 05-design 기록, 계획 문서 상태 갱신
 
 ## 커밋 단위
 
@@ -167,3 +167,37 @@
 8. 예약에 성공하면 `['me']`를 `RESERVATION_CONFIRMED`로 바꾸고 입장 토큰을 지운다 (상세로 돌아가면 바로 "이미 예약함").
 
 ## 변경 기록
+
+- 2026-12-15 `ProgressBar`의 `tone` 이름: 계획의 "기본(대기)"를 `queue`로 정했다 (`queue` / `countdown` / `danger`).
+- 2026-12-15 `popupQueries.js`는 `useLoadFailed`를 `shared/ui/loadFailed.js`에서 다시 내보낸다. 목록·상세 화면의 import를 고치지 않으려고 했다 (계획에 없는 파일을 건드리지 않음).
+- 2026-12-15 매진 화면에서 "다시 연결하고 있어요"가 함께 보였다. vue-query는 다시 보내지 않는 실패(409)도 실패 횟수에 센다. 다시 보내는 중(실패 횟수가 있고 오류 상태가 아님)일 때만 연결 안내를 띄운다 (06 F-49).
+- 2026-12-15 API-10 응답 직후 남은 시간이 "05:01"로 보였다. 남은 시간을 제한 시간보다 길게 보이지 않게 잘랐다 (06 F-48).
+- 2026-12-15 API-12가 매진(`POPUP_SOLD_OUT`)을 주면 요약 카드에 고른 시간대가 남아 있었다. 시안 ReserveSoldOut대로 지운다.
+- 2026-12-15 API-10을 마친 뒤에도 화면을 떠날 때 그 요청의 `AbortController`를 abort했다 (해는 없음). 끝나면 지운다.
+- 2026-12-15 `failTimes`(시나리오)가 MSW의 요청 정보를 넘기게 고쳤다. `slot-just-closed`가 고른 시간대를 읽어야 해서다.
+
+## 검증 결과
+
+- `npm run lint` 통과, `npm run test` 6개 파일 60개 통과 (새 테스트 없음), `npm run build` 통과
+- 빌드 gzip: `index.html` 0.26 kB, 처음 받는 JS 56.92 kB (4단계 56.63 kB, +0.29 kB. 머리말이 쓰는 `queryData.js`가 처음 묶음에 들어감), CSS 4.54 kB (4단계 4.28 kB). 예약 화면 조각 6.78 kB. 빌드 결과에 MSW 코드 없음
+- 가짜 예약 모형을 Vitest 임시 파일로 직접 불러 확인하고 지웠다: 입장 토큰 없음 403 `NOT_ENTERED`, 시작 전 409 `ENTRY_NOT_STARTED`, API-10 두 번 → 같은 기한(남은 초만 줄어듦), 마감 시간대 409 `SLOT_SOLD_OUT`, 없는 시간대 404, 같은 키 두 번 → 예약 한 건(201 → 200), 같은 키 다른 slotId 409 `IDEMPOTENCY_KEY_REUSED`, 다른 키 → 기존 예약 200, 10초 제한 뒤 API-06 `ENTRY_EXPIRED`·API-12/07/09 403 `ENTRY_EXPIRED`, 이전 번호표로 다시 줄 서기 201, 입장 1분 뒤 자동 시작, 모두 마감이면 API-11·12 409 `POPUP_SOLD_OUT`
+- 브라우저: 내장 브라우저에서 MSW 서비스 워커가 이번에도 등록되지 않았다(404). 페이지의 `fetch`를 확인하는 동안만 실제 MSW 핸들러와 시나리오(`getResponse`)로 바꿨다 (커밋하지 않음). 로그인은 응답 예시의 로그인 데이터를 저장소에 넣어 흉내 냈다.
+  - 정상 흐름(팝업 502): 줄 서기 → 대기 → API-09 → 예약 화면. 예약 화면에 들어오며 API-05, API-11, API-10만 보냄(API-06·API-04 없음). "13:00–14:00"을 고르면 요약에 "12.19(토) 13:00–14:00". "예약하기"를 세 번 눌러도 API-12 1건, 6ms 뒤 "예약하고 있어요"로 잠김. 요청에 `Idempotency-Key`, `X-Entry-Token`, `Authorization`. 201 뒤 완료 주소로 `replace`(방문 기록 수 그대로), `['me']`는 `RESERVATION_CONFIRMED`, 입장 토큰 지워짐
+  - 다시 들어오기(캐시와 입장 토큰을 지우고): API-06이 준 기한으로 바로 "04:47"(나가기 전 "04:49"), API-11·10에 API-06이 준 토큰이 실림. 기한이 늘지 않음. 캐시가 없을 때 API-04는 머리말과 요약 카드가 한 건을 나눠 씀
+  - `slot-just-closed`: 409 뒤 "방금 마감된 시간대예요" / "남은 자리를 다시 불러왔어요. 다른 시간대를 골라 주세요.", API-11 다시 조회해 13:00이 마감, 고른 것이 지워짐. 다음 제출(14:00)은 새 키로 201
+  - `reserve-timeout-saved`: 10.2초에 시간 초과 → "예약 결과를 확인하고 있어요" / "다시 누르지 않아도 돼요." → 11.1초 API-06 `RESERVATION_CONFIRMED` → 완료 화면. 가짜 서버의 예약 1건
+  - `reserve-timeout-lost`: 시간 초과 뒤 11.3초 API-06(`ENTRY_GRANTED`) → 같은 키로 API-12 201. 예약 1건
+  - `reserve-busy`: 503 두 번 동안 "접속이 많아 다시 시도하고 있어요" / "화면을 그대로 두세요.", 같은 키로 1.05·2.10초 뒤 다시 보내 201
+  - `reserve-in-progress`: 409 뒤 다시 보내지 않고 1.1초 뒤 API-06으로 완료
+  - `entry-not-started`: 409 → API-10 → 같은 키로 201
+  - `entry-start-busy`: API-10 503 두 번(0.99·2.26초 간격) 동안 "05:00"으로 멈춤, 성공 뒤 줄어듦
+  - `slots-down`: 목록이 없는 동안 "다시 연결하고 있어요" / "화면을 그대로 두세요.", API-11 간격 1.09·1.86·4.15·7.64·8.24·11.74초, 30.2초에 "연결이 불안정해요. 아직 예약되지 않았어요" / "남은 자리를 다시 불러오고 있어요. 남은 예약 시간은 계속 흘러요.", 43.1초에 회복해 띠가 사라지고 API-10
+  - `slots-sold-out`: "매진됐어요" / "모든 시간대가 마감돼 예약할 수 없어요." / "팝업 목록으로", 남은 시간 상자 없음. API-12가 `POPUP_SOLD_OUT`을 줄 때도 같은 화면, 시간대는 모두 마감(시안 ReserveSoldOut과 같은 구성)
+  - `reserve-expires`: 처음부터 빨간 상자 "1분도 남지 않았어요. 시간이 끝나면 다시 줄을 서야 해요.", 0초에 API-06 한 번과 만료 창 "예약 시간이 끝났어요" / "예약하려면 다시 줄을 서 주세요.", "확인"에 초점, 뒤 화면 `inert`, 예약하기 잠김. "확인" → 상세로 `replace`(방문 기록 수 그대로), 상세에 만료 안내와 "다시 줄 서기"
+  - 결과 확인 중 만료: 10초 제한에서 API-12가 502를 주는 동안 0초가 되어도 창 없이 "예약 결과를 확인하고 있어요" 유지, 서버가 403 `ENTRY_EXPIRED`를 준 뒤 API-06으로 확정 예약이 없음을 확인하고 창 (15.5초)
+  - API-10이 응답하지 않을 때: `autoStartsAt`(2초 뒤)이 지나자 API-06 한 번으로 기한을 받아 남은 시간이 흐름
+  - 403 `NOT_ENTERED`: API-06(입장함) 뒤 "처리하지 못했어요"와 잠금 풂. 409 `IDEMPOTENCY_KEY_REUSED`: "처리하지 못했어요", 시간대 다시 조회, 고른 것 지움
+  - 주소로 들어오기: 번호표 없음 → 상세, 이미 예약(`my-reserved`) → 완료 화면, 번호 지나감(`turn-missed`) → 대기 화면
+  - 시안 Reserve, ReserveSubmitting, ReserveSoldOut, ReserveExpired와 스크린샷 비교 (내장 브라우저 폭 800px)
+- 기준선: 대기 화면에서 예약 화면이 그려질 때까지 요청 3건 (API-05, API-11, 목록 뒤 API-10). API-04는 상세를 거쳐 오면 0건
+- 측정 안 함: 실제 오프라인, 실제 새로고침(캐시를 지우고 다시 들어오기로 흉내), 실제 탭 두 개, 30초 넘는 예약 결과 확인의 FN-11 띠(같은 `useFailureNotice`), `unauthorized` 시나리오(4단계에서 확인한 공통 흐름)
