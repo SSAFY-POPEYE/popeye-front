@@ -4,7 +4,9 @@ import { useRoute } from 'vue-router';
 import { useServerNow } from '@/shared/time/useServerNow.js';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
+import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
+import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import PopupCard from './PopupCard.vue';
 import { useLoadFailed, usePopupList } from './popupQueries.js';
 
@@ -27,6 +29,8 @@ const {
   refetch,
 } = popupList;
 const loadFailed = useLoadFailed(popupList);
+// 연결이 끊겨 이 쪽의 목록을 받지 못하고 멈춰 있으면 오프라인 안내 (FN-11, F-57)
+const offlineNotice = usePausedNotice(popupList);
 
 const serverNow = useServerNow();
 
@@ -60,6 +64,11 @@ watch(page, () => {
       </p>
     </div>
 
+    <NoticeBand
+      v-if="offlineNotice"
+      :tone="offlineNotice.tone"
+      :title="offlineNotice.title"
+    />
     <template v-if="data">
       <template v-if="items.length > 0">
         <div

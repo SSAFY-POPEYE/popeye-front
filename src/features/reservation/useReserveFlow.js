@@ -23,7 +23,7 @@ import { useEntryStore } from '@/shared/auth/entryStore.js';
 import { MY_STATUS_REUSE_MS, RESERVE_LIMIT_SEC } from '@/shared/config.js';
 import { serverClock } from '@/shared/time/serverClock.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
-import { FAILURE_STAGE, useFailureNotice } from '@/shared/ui/failureNotice.js';
+import { FAILURE_STAGE, isQueryPaused, useFailureNotice } from '@/shared/ui/failureNotice.js';
 
 // 예약 화면의 흐름 (docs/02-screens.md FN-08·FN-09, docs/04-resilience.md 7절).
 //
@@ -290,9 +290,11 @@ export const useReserveFlow = (popupId) => {
   });
 
   // 장애 안내 (FN-11 "예약 버튼을 누르기 전"). 내 상태, 시간대, 제한 시간 시작을 다시 보내는 동안.
-  // 다시 보내지 않는 실패(매진 409 등)는 실패 횟수가 남아도 오류 상태라 넣지 않는다
+  // 다시 보내지 않는 실패(매진 409 등)는 실패 횟수가 남아도 오류 상태라 넣지 않는다.
+  // 연결이 끊겨 조회가 멈춘 동안도 실패로 본다 (F-57)
   const connection = useFailureNotice(FAILURE_STAGE.BEFORE_RESERVE);
-  const retrying = (query) => query.failureCount.value > 0 && !query.isError.value;
+  const retrying = (query) => (query.failureCount.value > 0 && !query.isError.value)
+    || isQueryPaused(query);
   const connectionFailing = computed(() => {
     return retrying(me) || retrying(slots) || startFailing.value;
   });
@@ -304,9 +306,13 @@ export const useReserveFlow = (popupId) => {
     }
   }, { immediate: true });
 
-  /** 맨 위 안내 띠. 30초가 넘었거나 오프라인이면 FN-11, 보여줄 목록이 아직 없으면 다시 연결 안내 */
+  /**
+   * 맨 위 안내 띠. 30초가 넘었거나 오프라인이면 FN-11, 보여줄 목록이 아직 없으면 다시 연결 안내.
+   * 보낸 예약의 결과를 확인하는 동안에는 띄우지 않는다. 예약하기 버튼 위의 "예약 결과를 확인하고 있어요"가
+   * 먼저다 (04 4절). "아직 예약되지 않았어요"와 함께 보이면 서로 어긋난다 (06-open-questions F-59)
+   */
   const notice = computed(() => {
-    if (phase.value === 'leaving') return null;
+    if (phase.value === 'leaving' || holding.value) return null;
     if (connection.notice.value) return connection.notice.value;
     const nothingToShow = phase.value === 'checking' || timeSlots.value.length === 0;
     return connection.failing.value && nothingToShow ? RECONNECTING_NOTICE : null;
