@@ -12,6 +12,7 @@ import {
   API_BASE,
   mockNowMs,
   mockServerTime,
+  replyPage,
   replyPopupDetail,
   replyPopupPage,
   replyServerTime,
@@ -45,6 +46,8 @@ const ENTRY_URL = `${API_BASE}/popups/:popupId/entry`;
 const ENTRY_START_URL = `${API_BASE}/popups/:popupId/entry/start`;
 const TIME_SLOTS_URL = `${API_BASE}/popups/:popupId/time-slots`;
 const RESERVATIONS_URL = `${API_BASE}/popups/:popupId/reservations`;
+const RESERVATION_URL = `${API_BASE}/reservations/:reservationId`;
+const MY_RESERVATIONS_URL = `${API_BASE}/members/me/reservations`;
 
 const MANY_POPUPS_COUNT = 45;
 const OPENING_SOON_MS = 30 * 1000;
@@ -53,6 +56,8 @@ const TICKET_DOWN_MS = 40 * 1000;
 const FLAKY_EVERY = 5;
 const SLOTS_DOWN_MS = 40 * 1000;
 const SHORT_ENTRY_LIMIT_MS = 10 * 1000;
+const MANY_RESERVATIONS_COUNT = 45;
+const MINUTE_MS = 60 * 1000;
 // turn-missed와 예약 시나리오의 팝업. 예약 중인 팝업이라 상세에서 바로 줄을 설 수 있다
 const OPEN_POPUP_ID = '502';
 
@@ -115,7 +120,35 @@ const openingSoon = () => {
   };
 };
 
+// many-reservations: 팝업 예시의 시간대를 돌려 가며 예약 45건을 만든다. 최근 것이 먼저다
+const manyReservations = () => {
+  const choices = Object.values(POPUP_DETAILS).flatMap((popup) => popup.timeSlots.map(
+    (timeSlot) => ({ popup, timeSlot }),
+  ));
+  return [...Array(MANY_RESERVATIONS_COUNT).keys()].map((index) => {
+    const { popup, timeSlot } = choices[index % choices.length];
+    const reservationId = String(30000 + MANY_RESERVATIONS_COUNT - index);
+    return {
+      reservationId,
+      reservationNumber: `PE-MOCK-${reservationId}`,
+      popup: {
+        popupId: popup.popupId,
+        name: popup.name,
+        location: popup.location,
+        maxCompanions: popup.maxCompanions,
+      },
+      timeSlot: {
+        slotId: timeSlot.slotId,
+        startsAt: timeSlot.startsAt,
+        endsAt: timeSlot.endsAt,
+      },
+      createdAt: mockServerTime(-index * MINUTE_MS),
+    };
+  });
+};
+
 const MANY = manyPopups();
+const MANY_RESERVATIONS = manyReservations();
 const OPENING_SOON = openingSoon();
 
 const badGatewayHtml = () => new HttpResponse(BAD_GATEWAY_HTML, {
@@ -476,6 +509,24 @@ export const SCENARIOS = {
       setEntryLimitMs(SHORT_ENTRY_LIMIT_MS);
       seedOpenEntry();
     },
+  },
+
+  // 예약 완료와 마이페이지 (6단계). 실패는 busy, timeout, network-down으로 본다
+  'reservation-not-found': {
+    description: '예약 상세(API-13)가 404 RESERVATION_NOT_FOUND (다른 회원의 예약)',
+    handlers: [
+      http.get(RESERVATION_URL, failJson(404, 'RESERVATION_NOT_FOUND', '찾을 수 없는 예약이에요.')),
+    ],
+  },
+  'many-reservations': {
+    description: `내 예약 목록(API-14)에 예약 ${MANY_RESERVATIONS_COUNT}건 (20개씩 나눠 줌)`,
+    handlers: [
+      http.get(MY_RESERVATIONS_URL, ({ request }) => replyPage(
+        'MY_RESERVATION_LIST',
+        MANY_RESERVATIONS,
+        request,
+      )),
+    ],
   },
 };
 

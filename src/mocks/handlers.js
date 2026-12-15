@@ -13,11 +13,17 @@ import {
   myStatus,
   queueStatus,
 } from './queueModel.js';
-import { reserve, startEntry, timeSlots } from './reservationModel.js';
+import {
+  myReservations,
+  reservationDetail,
+  reserve,
+  startEntry,
+  timeSlots,
+} from './reservationModel.js';
 
 // API ID별 핸들러. 응답은 mocks/fixtures의 예시를 그대로 돌려준다.
 // 줄 서기, 대기, 입장(API-06~09)은 움직이는 가짜 대기열(queueModel.js)이,
-// 예약 제한 시간, 시간대, 예약(API-10~12)은 가짜 예약 서버(reservationModel.js)가 답한다.
+// 예약 제한 시간, 시간대, 예약, 예약 조회(API-10~14)는 가짜 예약 서버(reservationModel.js)가 답한다.
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const url = (path) => `${API_BASE}${path}`;
@@ -71,18 +77,19 @@ const toInteger = (text, fallback) => {
 };
 
 /**
- * API-03. 요청의 page, size로 잘라 돌려준다. 시나리오도 이 함수를 쓴다.
- * @param {Object[]} items 예약 오픈 시각 순서로 정렬된 팝업 전체
+ * 목록 응답. 요청의 page, size로 잘라 돌려준다 (03-api 1절 "페이지"). 시나리오도 이 함수를 쓴다.
+ * @param {string} code 성공 code. 예: 'POPUP_LIST', 'MY_RESERVATION_LIST'
+ * @param {Object[]} items 정렬된 항목 전체
  * @param {Request} request
  */
-export const replyPopupPage = (items, request) => {
+export const replyPage = (code, items, request) => {
   const params = new URL(request.url).searchParams;
   const page = Math.max(0, toInteger(params.get('page'), 0));
   const requestedSize = toInteger(params.get('size'), DEFAULT_PAGE_SIZE);
   const size = Math.min(MAX_PAGE_SIZE, Math.max(1, requestedSize));
   const totalPages = Math.ceil(items.length / size);
   return HttpResponse.json({
-    code: 'POPUP_LIST',
+    code,
     data: {
       items: items.slice(page * size, (page + 1) * size),
       page,
@@ -93,6 +100,13 @@ export const replyPopupPage = (items, request) => {
     },
   });
 };
+
+/**
+ * API-03. 시나리오도 이 함수를 쓴다.
+ * @param {Object[]} items 예약 오픈 시각 순서로 정렬된 팝업 전체
+ * @param {Request} request
+ */
+export const replyPopupPage = (items, request) => replyPage('POPUP_LIST', items, request);
 
 /**
  * API-04. popupId로 찾고, 없으면 404 POPUP_NOT_FOUND.
@@ -184,8 +198,18 @@ const handlersByApi = {
       await reserveFromRequest(params.popupId, request),
     )),
   ],
-  'API-13': [http.get(url('/reservations/:reservationId'), reply('API-13'))],
-  'API-14': [http.get(url('/members/me/reservations'), reply('API-14'))],
+  'API-13': [
+    http.get(url('/reservations/:reservationId'), ({ params }) => fromModel(
+      reservationDetail(params.reservationId, mockNowMs()),
+    )),
+  ],
+  'API-14': [
+    http.get(url('/members/me/reservations'), ({ request }) => replyPage(
+      'MY_RESERVATION_LIST',
+      myReservations(mockNowMs()),
+      request,
+    )),
+  ],
   'API-15': [http.post(url('/host/popups'), reply('API-15'))],
   'API-16': [http.get(url('/host/popups'), reply('API-16'))],
   'API-17': [http.get(url('/host/popups/:popupId'), reply('API-17'))],

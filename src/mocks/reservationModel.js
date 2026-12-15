@@ -1,4 +1,9 @@
-import { POPUP_DETAILS, errorBody } from './fixtures/responses.js';
+import {
+  FIXTURE_RESERVATION_ID,
+  POPUP_DETAILS,
+  SUCCESS,
+  errorBody,
+} from './fixtures/responses.js';
 import { toKstIso } from './mockTime.js';
 import {
   entryTimes,
@@ -10,7 +15,7 @@ import {
   statusOf,
 } from './queueModel.js';
 
-// 가짜 예약 서버 (docs/04-resilience.md 14절). API-10·11·12가 쓴다.
+// 가짜 예약 서버 (docs/04-resilience.md 14절). API-10~14가 쓴다.
 // 대기열 모형(queueModel.js)과 같은 상태에 시간대별 남은 자리, 예약, Idempotency-Key를 함께 둔다.
 // 실제 서버의 규칙(같은 키 같은 결과, 회원당 한 건, 만료 경계)을 흉내 낼 뿐이다 (docs/03-api.md API-10~12).
 
@@ -203,4 +208,53 @@ export const reserve = (popupId, { entryToken, idempotencyKey, slotId }, nowMs) 
 export const closeSlot = (popupId, slotId, nowMs) => {
   const state = loadState(nowMs);
   saveState(withSeats(state, popupId, { ...seatsOf(state, popupId), [slotId]: 0 }));
+};
+
+/** 저장한 예약을 예약 상세(API-13의 data) 모양으로 */
+const detailOf = (reservation) => {
+  const popup = POPUP_DETAILS[reservation.popupId];
+  const timeSlot = popup?.timeSlots.find((slot) => slot.slotId === reservation.slotId);
+  return {
+    reservationId: reservation.reservationId,
+    reservationNumber: reservation.reservationNumber,
+    popup: {
+      popupId: reservation.popupId,
+      name: popup?.name ?? '',
+      location: popup?.location ?? '',
+      maxCompanions: popup?.maxCompanions ?? 0,
+    },
+    timeSlot: {
+      slotId: reservation.slotId,
+      startsAt: timeSlot?.startsAt ?? null,
+      endsAt: timeSlot?.endsAt ?? null,
+    },
+    createdAt: toKstIso(reservation.createdAtMs),
+  };
+};
+
+/**
+ * API-13 예약 상세. 가짜 서버의 회원은 한 사람이라 저장한 예약은 모두 내 예약이다.
+ * 예시의 예약(10001)은 my-reserved, already-reserved 시나리오가 쓴다.
+ * @param {string} reservationId
+ * @param {number} nowMs
+ */
+export const reservationDetail = (reservationId, nowMs) => {
+  const reservation = loadState(nowMs).reservations?.[reservationId];
+  if (reservation) {
+    return { status: 200, body: { code: 'RESERVATION_DETAIL', data: detailOf(reservation) } };
+  }
+  if (reservationId === FIXTURE_RESERVATION_ID) return SUCCESS['API-13'];
+  return fail(404, 'RESERVATION_NOT_FOUND', '찾을 수 없는 예약이에요.');
+};
+
+/**
+ * API-14의 items 전체. 만든 시각 내림차순, 같으면 reservationId 내림차순 (03-api API-14).
+ * @param {number} nowMs
+ */
+export const myReservations = (nowMs) => {
+  const reservations = Object.values(loadState(nowMs).reservations ?? {});
+  return reservations
+    .sort((a, b) => (b.createdAtMs - a.createdAtMs)
+      || (Number(b.reservationId) - Number(a.reservationId)))
+    .map(detailOf);
 };
