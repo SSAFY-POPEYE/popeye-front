@@ -2,6 +2,21 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // 앱을 그리기 전에 JS를 받지 못하면 안내 페이지로 (FN-11, docs/06-open-questions.md F-56)
+      window.addEventListener('error', (event) => {
+        const { target } = event;
+        const isScript = target instanceof HTMLScriptElement
+          || (target instanceof HTMLLinkElement && target.rel === 'modulepreload');
+        if (!isScript || document.getElementById('app')?.hasChildNodes()) return;
+        try {
+          sessionStorage.setItem('popeye.fallbackFrom', location.pathname + location.search);
+        } catch {
+          // 저장하지 못하면 안내 페이지가 팝업 목록으로 보낸다
+        }
+        location.replace('/fallback.html');
+      }, true);
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>POP-EYE</title>
   </head>
