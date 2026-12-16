@@ -226,7 +226,7 @@ const submit = async () => {
           v-model="form.password"
           label="비밀번호"
           type="password"
-          hint="8자 이상"
+          hint="8자 이상, 한글·공백 제외"
           autocomplete="new-password"
           :error="errors.password"
         />
