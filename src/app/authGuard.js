@@ -39,6 +39,16 @@ export const installAuth = ({ router, queryClient, pinia }) => {
 
   router.beforeEach((to) => {
     if (to.meta.requiresAuth && !auth.isLoggedIn) return loginLocation(to.fullPath);
+    // 관리자가 아니면 관리자 화면이 있다는 것도 알리지 않는다 (02-screens FN-14).
+    // 주소는 그대로 두고 "찾을 수 없는 페이지예요"를 그린다. 기준은 서버 확인이고 이것은 편의다.
+    if (to.meta.requiresAdmin && auth.member?.role !== 'ADMIN') {
+      return {
+        name: 'not-found',
+        params: { pathMatch: to.path.slice(1).split('/') },
+        query: to.query,
+        hash: to.hash,
+      };
+    }
     // 로그인한 사용자가 로그인·가입 화면에 오면 돌아갈 곳이나 팝업 목록으로 보낸다
     if (to.meta.guestOnly && auth.isLoggedIn) {
       return safeRedirect(to.query.redirect) ?? { name: 'popup-list' };
