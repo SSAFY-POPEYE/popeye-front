@@ -1,7 +1,7 @@
 # step-9 전체 흐름 연결 확인 계획
 
 - 작성일: 2026-12-15
-- 상태: 완료. 12-15 낮·저녁 커밋함. 12-16 "백엔드 1683c24 재확인"도 끝남 (커밋 전)
+- 상태: 완료. 12-16 푸시하고 PR #11(`dev`로) 만듦. 합치기 전
 - 브랜치: `chore-connect-api` (`dev` `f2011f6`에서 분기)
 - 관련 문서: `docs/07-plan.md` 9단계와 "실제 API 연결", `docs/08-local-backend.md` 3~5절, `docs/03-api.md` 1·5절, `docs/06-open-questions.md` A-1, E-4
 
