@@ -1,7 +1,7 @@
 # step-9 전체 흐름 연결 확인 계획
 
 - 작성일: 2026-12-15
-- 상태: 완료. 12-16 푸시하고 PR #11(`dev`로) 만듦. 합치기 전
+- 상태: 완료. `dev`에 합쳐짐 (PR #11, `eee6c01`). 9단계 세션 기록 커밋은 PR #11 뒤에 푸시돼 10단계 PR에 넣음
 - 브랜치: `chore-connect-api` (`dev` `f2011f6`에서 분기)
 - 관련 문서: `docs/07-plan.md` 9단계와 "실제 API 연결", `docs/08-local-backend.md` 3~5절, `docs/03-api.md` 1·5절, `docs/06-open-questions.md` A-1, E-4
 

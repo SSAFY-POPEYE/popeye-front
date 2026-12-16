@@ -1,7 +1,7 @@
 # step-5 예약 계획 (FN-08 예약하기, FN-09 예약 제한 시간)
 
 - 작성일: 2026-12-14
-- 상태: 완료 (커밋과 PR 전)
+- 상태: 완료. `dev`에 합쳐짐 (PR #7, `4c3406b`)
 - 브랜치: `feat-reservation` (`dev`에서 분기. 로컬 `dev`는 원격 `e72870b`(PR #6 합친 뒤)로 빨리 감기해 둠)
 - 관련 문서: `docs/02-screens.md` FN-08·09·11 / `docs/03-api.md` API-06·09~12, 2·4절 / `docs/04-resilience.md` 4·5·7·8·10·12·14절 / `docs/05-design.md` / `docs/06-open-questions.md` A-5, C-8, F-36~39 / 시안 Reserve, ReserveLastMinute, ReserveJustClosed, ReserveSubmitting, ReserveUnstable, ReserveSoldOut, ReserveExpired
 
