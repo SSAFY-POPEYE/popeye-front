@@ -1,7 +1,7 @@
 # step-9 전체 흐름 연결 확인 계획
 
 - 작성일: 2026-12-15
-- 상태: 완료. `dev`에 합쳐짐 (PR #11, `eee6c01`). 9단계 세션 기록 커밋은 PR #11 뒤에 푸시돼 10단계 PR에 넣음
+- 상태: 완료. `dev`에 합쳐짐 (PR #11, `eee6c01`). 9단계 세션 기록 커밋은 PR #11 뒤에 푸시돼 10단계 PR에 넣음. 12-16 오후 `a6d524a` 연결은 `chore-connect-queue`에서 진행 (커밋 전)
 - 브랜치: `chore-connect-api` (`dev` `f2011f6`에서 분기)
 - 관련 문서: `docs/07-plan.md` 9단계와 "실제 API 연결", `docs/08-local-backend.md` 3~5절, `docs/03-api.md` 1·5절, `docs/06-open-questions.md` A-1, E-4
 
@@ -179,3 +179,63 @@
 ### 변경 기록
 
 - 없음
+
+## 백엔드 `a6d524a` 연결 (12-16, 승인됨)
+
+백엔드 `main`을 풀했다 (`1683c24` → `a6d524a`). 새로 생긴 것:
+
+- PR #77: API-06~10. core(8080)가 아니라 queue-app(8081)에 있다
+- PR #75: API-18 (core)
+- PR #62: 전역 오류 응답 통일 (C-15의 `fix/13`)
+
+DB는 V10(`queue_control`, `queue_reservation_claims`)이 생겼다. 로컬에서 두 앱을 띄워 호출하니 API-06~10·18의 응답 모양, 상태 코드, `code`, 캐시 헤더가 예시와 같았다.
+
+- 브랜치: `chore-connect-queue` (`dev` `603715b`에서 분기)
+- 서산 결정 (12-16):
+  - API-06~10은 지금 `mockedApis`에서 뺀다. 12-15 규칙 "예시와 같으면 뺀다"를 따른다. API-11·12가 501이라 예약 화면의 F-70은 지금과 같다
+  - C-1·C-11·F-63의 `06` 반영은 계속 미룬다
+- 하지 않는 것: API-11·12 연결과 F-70 처리, `03-api.md`·`endpoints.js`·`fixtures`·`errors.js` 수정(어긋난 곳 없음), 배포 경로 분리(E-7에 질문만), 백엔드 저장소 수정, 새 테스트
+
+### 구현 순서
+
+- [x] 1. 브랜치 준비 (`dev`를 `origin/dev`로 맞추고 `chore-connect-queue`를 만듦)
+- [x] 2. `vite.config.js` 프록시를 나눈다 (허락받음). 대기열 경로 `^/api/popups/[^/]+/(me|queue|entry)(/|\?|$)`만 8081로 보낸다
+- [x] 3. `mockedApis.js`에서 API-06~10, 18을 뺀다
+- [x] 4. 화면 확인 (기본 설정, 백엔드 두 앱 켬)
+  - 줄 서기 → 대기 → 입장 → 예약 화면
+  - 요청 헤더 (API-08에 인증 없음, API-10에 `X-Entry-Token`)
+  - 새로고침
+  - 5분 만료 → 다시 줄 서기
+  - TURN_MISSED (시간이 되면)
+  - API-18
+  - `?mock=` 시나리오
+- [x] 5. 문서 (`08` 2·3·5·6절, `06` C-15·E-7·F-70·F-77), `lint`, `test`, `build`
+
+### 커밋 단위 (할 때마다 허락받음)
+
+1. `docs: 10단계 세션 기록과 계획 상태` (12-16 세션 마무리 때 커밋하지 않은 두 파일)
+2. `chore: 개발 서버에서 대기열 API를 queue-app으로 넘기는 프록시` (`vite.config.js`)
+3. `chore(mocks): API-06~10·18을 MSW 목록에서 제외` (`mockedApis.js`)
+4. `docs: 백엔드 a6d524a 연결 결과` (`08`, `06`, 이 문서)
+
+### 결과
+
+자세한 표는 `docs/08-local-backend.md` 6절 끝 "12-16 오후"에 있다.
+
+- **같음:** API-06~10·18의 응답 모양, 상태 코드, `code`, 캐시 헤더. 예시·명세와 다른 곳이 없어 `03-api.md`, `endpoints.js`, `fixtures`는 고치지 않았다.
+- **화면 (기본 설정):**
+  - 줄 서기 → 대기 → 입장 → 예약 화면까지 실제 queue-app으로 갔다.
+  - 새로고침, 주소 직접 입력, 만료 → 다시 줄 서기, TURN_MISSED → 다시 줄 서기가 모두 안내와 함께 끝났다.
+  - API-08 요청에는 헤더가 없고 `credentials: omit`이다.
+  - API-18은 202로 접수되고 core 로그에 남았다.
+- **안내 없이 끝난 곳:** 예약 화면의 F-70. API-11이 MSW라 실제 팝업의 시간대가 비어 있다. 요청이 반복되지는 않고, 5분 뒤 만료 안내로 끝난다. 백엔드 API-11·12가 생기면 다시 본다.
+- **새로 찾은 것:** F-77. 운영 종료 뒤 API-06·08이 404를 준다 (코드로 확인).
+- **시나리오:** `?mock=ticket-busy`, `?mock=reserve-timeout-saved`, `?mock=off`는 바꾸기 전과 같다.
+- **명령:** `lint` 통과, `test` 6개 파일 60개 통과, `build` 통과.
+  - 가장 큰 파일은 `index` 155.99 kB / gzip 57.38 kB, `ReservePage` 17.75 kB / gzip 6.79 kB.
+  - MSW와 `mockedApis`는 빌드 결과에 없다 (`dist`에 MSW 파일 없음). 바꾸기 전 빌드와 나란히 비교하지는 않았다.
+- **확인하지 못한 것:** queue-app이 꺼졌을 때의 화면, `VITE_USE_MOCK=false`의 예약 화면(실제 API-11 501), 화면의 `QUEUE_NOT_OPEN`.
+
+### 변경 기록
+
+- 12-16: 브랜치 준비에서 `git checkout dev`가 실패했다. `feat-admin`에 커밋 전인 10단계 계획 파일이 옛 `dev`의 같은 파일을 덮게 되어 막혔다. 명령을 파이프로 이어 써서 실패가 가려졌고, 다음 명령 `git merge --ff-only origin/dev`가 `feat-admin`에서 돌았다. 그래서 로컬 `feat-admin`이 `dbf713b` → `603715b`로 fast-forward됐다 (푸시 안 함). 서산 허락을 받아 `git branch -f feat-admin dbf713b`로 되돌렸다. `chore-connect-queue`는 의도대로 `603715b`에서 만들어졌다. `dev`는 `git fetch origin dev:dev`로 맞췄다.
