@@ -349,6 +349,183 @@ export const SUCCESS = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// 관리자 리포트의 임시 계약 (features/admin/adminReportApi.js, 06-open-questions C-2)
+
+export const FIXTURE_REPORT_ID = '7001';
+
+/** 관리자 계정의 로그인 응답 (API-02와 같은 모양, role만 ADMIN) */
+export const ADMIN_LOGIN_BODY = {
+  code: 'LOGIN_COMPLETED',
+  data: {
+    ...SUCCESS['API-02'].body.data,
+    member: { memberId: '1', name: '운영 관리자', role: 'ADMIN' },
+  },
+};
+
+/** 집계한 숫자 한 줄. 키 순서는 02-screens FN-15 "표에 넣는 값"의 묶음 순서 */
+const metricRow = (from, to, values) => ({ from, to, values });
+
+/** 1분씩 5줄. LT-01 같은 번호표 요청이 첫 10초에 몰린 구간 */
+export const METRIC_ROWS = [
+  metricRow('2026-12-20T14:00:00+09:00', '2026-12-20T14:01:00+09:00', {
+    ticketRequests: 200000,
+    ticketSucceeded: 196420,
+    ticketRejected: 3580,
+    ticketP50Ms: 120,
+    ticketP99Ms: 1840,
+    queueWaiting: 195220,
+    currentEntryNumber: 1200,
+    reservationRequests: 1150,
+    reservationSucceeded: 1100,
+    reservationSoldOut: 0,
+    reservationP50Ms: 85,
+    reservationP99Ms: 410,
+    serverErrors: 3580,
+    dbConnectionWaits: 12,
+    redisResponseMs: 3,
+  }),
+  metricRow('2026-12-20T14:01:00+09:00', '2026-12-20T14:02:00+09:00', {
+    ticketRequests: 3580,
+    ticketSucceeded: 3580,
+    ticketRejected: 0,
+    ticketP50Ms: 40,
+    ticketP99Ms: 160,
+    queueWaiting: 197400,
+    currentEntryNumber: 2400,
+    reservationRequests: 1180,
+    reservationSucceeded: 1150,
+    reservationSoldOut: 0,
+    reservationP50Ms: 90,
+    reservationP99Ms: 450,
+    serverErrors: 0,
+    dbConnectionWaits: 30,
+    redisResponseMs: 2,
+  }),
+  metricRow('2026-12-20T14:02:00+09:00', '2026-12-20T14:03:00+09:00', {
+    ticketRequests: 0,
+    ticketSucceeded: 0,
+    ticketRejected: 0,
+    ticketP50Ms: null,
+    ticketP99Ms: null,
+    queueWaiting: 196200,
+    currentEntryNumber: 3600,
+    reservationRequests: 1210,
+    reservationSucceeded: 1160,
+    reservationSoldOut: 0,
+    reservationP50Ms: 95,
+    reservationP99Ms: 520,
+    serverErrors: 0,
+    dbConnectionWaits: 41,
+    redisResponseMs: 2,
+  }),
+  metricRow('2026-12-20T14:03:00+09:00', '2026-12-20T14:04:00+09:00', {
+    ticketRequests: 0,
+    ticketSucceeded: 0,
+    ticketRejected: 0,
+    ticketP50Ms: null,
+    ticketP99Ms: null,
+    queueWaiting: 195000,
+    currentEntryNumber: 4800,
+    reservationRequests: 1190,
+    reservationSucceeded: 1140,
+    reservationSoldOut: 50,
+    reservationP50Ms: 92,
+    reservationP99Ms: 480,
+    serverErrors: 0,
+    dbConnectionWaits: 38,
+    redisResponseMs: 2,
+  }),
+  metricRow('2026-12-20T14:04:00+09:00', '2026-12-20T14:05:00+09:00', {
+    ticketRequests: 0,
+    ticketSucceeded: 0,
+    ticketRejected: 0,
+    ticketP50Ms: null,
+    ticketP99Ms: null,
+    queueWaiting: 193800,
+    currentEntryNumber: 6000,
+    reservationRequests: 1170,
+    reservationSucceeded: 900,
+    reservationSoldOut: 270,
+    reservationP50Ms: 88,
+    reservationP99Ms: 430,
+    serverErrors: 0,
+    dbConnectionWaits: 20,
+    redisResponseMs: 2,
+  }),
+];
+
+/** AI의 답 (02-screens FN-15 "AI의 답 형식") */
+export const AI_ANALYSIS = {
+  summary: '오픈 직후 10초 동안 번호표 요청이 몰려 3,580건이 503으로 거절됐어요. '
+    + '예약은 정원 안에서 처리됐고, 14:04부터 매진 응답이 늘었어요.',
+  phases: [
+    {
+      from: '14:00:00',
+      to: '14:00:10',
+      situation: '번호표 요청 200,000건이 몰리고 3,580건이 503으로 거절됐어요.',
+    },
+    {
+      from: '14:00:10',
+      to: '14:03:00',
+      situation: '거절된 요청이 다시 들어와 모두 번호표를 받았어요. DB 커넥션 대기가 41건까지 늘었어요.',
+    },
+    {
+      from: '14:03:00',
+      to: '14:05:00',
+      situation: '남은 자리가 줄어 매진 응답이 50건, 270건으로 늘었어요.',
+    },
+  ],
+  bottleneck: {
+    where: '번호표 발급 API',
+    evidence: [
+      '14:00 번호표 거절 3,580건',
+      '14:00 번호표 응답 시간 p99 1,840ms',
+    ],
+  },
+  nextActions: [
+    '번호표 발급 서버의 동시 처리 수를 늘리고 LT-01을 다시 돌려요.',
+    'DB 커넥션 풀 크기를 예약 요청 수에 맞춰 다시 정해요.',
+  ],
+};
+
+const REPORT = {
+  reportId: FIXTURE_REPORT_ID,
+  memo: 'LT-01 1차',
+  from: '2026-12-20T14:00:00+09:00',
+  to: '2026-12-20T14:05:00+09:00',
+  createdAt: '2026-12-20T14:10:00+09:00',
+  aiStatus: 'COMPLETED',
+};
+
+/** ADMIN-03의 data */
+export const REPORT_DETAIL = {
+  ...REPORT,
+  metrics: { rows: METRIC_ROWS },
+  ai: AI_ANALYSIS,
+  evidenceMismatch: false,
+};
+
+/**
+ * 관리자 리포트의 성공 응답. ID는 정식 API 번호와 겹치지 않게 ADMIN-01~04로 둔다.
+ * @type {Record<string, { status: number, body: { code: string, data: unknown } }>}
+ */
+export const ADMIN_SUCCESS = {
+  'ADMIN-01': { status: 200, body: { code: 'ADMIN_REPORT_LIST', data: pageOf([REPORT]) } },
+  'ADMIN-02': {
+    status: 201,
+    body: { code: 'ADMIN_REPORT_CREATED', data: { reportId: '7002', aiStatus: 'ANALYZING' } },
+  },
+  'ADMIN-03': { status: 200, body: { code: 'ADMIN_REPORT_DETAIL', data: REPORT_DETAIL } },
+  'ADMIN-04': {
+    status: 202,
+    body: {
+      code: 'ADMIN_REPORT_AI_STARTED',
+      data: { reportId: FIXTURE_REPORT_ID, aiStatus: 'ANALYZING' },
+    },
+  },
+};
+
 /**
  * 실패 응답 본문 (docs/03-api.md 3절의 모양).
  * @param {string} code
