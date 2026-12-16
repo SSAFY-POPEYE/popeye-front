@@ -58,3 +58,9 @@ export const CLIENT_ERROR_PATH_MAX = 200;
 
 /** 화면 오류 로그(API-18)의 appVersion 최대 길이 (제안) */
 export const CLIENT_ERROR_VERSION_MAX = 100;
+
+/** 관리자 리포트의 AI 해석이 끝났는지 다시 조회하는 간격 (제안. 임시 계약, 06-open-questions C-2) */
+export const ADMIN_REPORT_POLL_MS = 3_000;
+
+/** 관리자 리포트 한 개의 최대 구간(분). 화면 검사용이고 판단은 서버가 한다 (제안, A-11) */
+export const ADMIN_REPORT_MAX_MINUTES = 60;
