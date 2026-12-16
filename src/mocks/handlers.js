@@ -263,5 +263,9 @@ const handlersByApi = {
   'API-18': [http.post(url('/client-errors'), reply('API-18'))],
 };
 
-// mockedApis에 있는 API의 핸들러만 등록한다.
+// 평소에는 mockedApis에 있는 API의 핸들러만 등록한다.
 export const handlers = mockedApis.flatMap((apiId) => handlersByApi[apiId] ?? []);
+
+// 실패 시나리오(?mock=)를 고르면 실제 서버에 붙인 API까지 모두 MSW가 답한다.
+// 시나리오는 예시 팝업(501, 502)과 가짜 로그인을 전제로 하고, 실패 상황은 실제 서버로 만들 수 없다 (08 1절).
+export const allHandlers = Object.values(handlersByApi).flat();
