@@ -20,6 +20,8 @@ import { useMyReservations } from './myQueries.js';
 
 const route = useRoute();
 const { member } = storeToRefs(useAuthStore());
+// 관리자에게만 운영 리포트 링크를 보여준다 (FN-14). 숨기는 것은 편의이고 서버 확인이 기준이다
+const isAdmin = computed(() => member.value?.role === 'ADMIN');
 
 /** 주소의 ?page=N (1부터). 숫자가 아니거나 1보다 작으면 1쪽 */
 const page = computed(() => {
@@ -57,6 +59,9 @@ watch(page, () => {
 });
 
 const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
+const LINK_CARD_CLASS = 'flex items-center justify-between gap-4 rounded-card border border-border'
+  + ' bg-surface px-6 py-[22px] text-text focus-visible:outline-2 focus-visible:outline-offset-2'
+  + ' focus-visible:outline-primary-text';
 </script>
 
 <template>
@@ -126,13 +131,32 @@ const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]
       </h2>
       <RouterLink
         :to="{ name: 'host-popup-list' }"
-        class="flex items-center justify-between gap-4 rounded-card border border-border bg-surface
-          px-6 py-[22px] text-text focus-visible:outline-2 focus-visible:outline-offset-2
-          focus-visible:outline-primary-text"
+        :class="LINK_CARD_CLASS"
       >
         <span class="flex min-w-0 flex-col gap-1">
           <span class="text-base font-semibold">내가 등록한 팝업 보기</span>
           <span class="text-sm text-text-sub">회원이면 누구나 팝업을 등록할 수 있어요.</span>
+        </span>
+        <span class="flex text-text-muted">
+          <AppIcon name="chevron-right" />
+        </span>
+      </RouterLink>
+    </section>
+
+    <section
+      v-if="isAdmin"
+      class="flex flex-col gap-3.5"
+    >
+      <h2 :class="SECTION_TITLE_CLASS">
+        운영 리포트
+      </h2>
+      <RouterLink
+        :to="{ name: 'admin-report-list' }"
+        :class="LINK_CARD_CLASS"
+      >
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="text-base font-semibold">운영 리포트 보기</span>
+          <span class="text-sm text-text-sub">구간을 골라 지표와 AI 해석을 봐요.</span>
         </span>
         <span class="flex text-text-muted">
           <AppIcon name="chevron-right" />

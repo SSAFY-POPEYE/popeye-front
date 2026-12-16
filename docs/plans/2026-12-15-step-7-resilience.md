@@ -1,7 +1,7 @@
 # step-7 장애 점검 (FN-11) 계획
 
 - 작성일: 2026-12-15
-- 상태: 완료 (커밋함, PR 전)
+- 상태: 완료. `dev`에 합쳐짐 (PR #9, `bc4d854`)
 - 브랜치: `feat-resilience` (`dev`에서 분기. 로컬 `dev`가 `e72870b`라 먼저 `origin/dev` `95d2d3c`(PR #8까지)로 빨리 감기)
 - 관련 문서: `docs/02-screens.md` FN-11, `docs/04-resilience.md` 8·10·11·14절, `docs/06-open-questions.md` E-3, F-8, F-9
 

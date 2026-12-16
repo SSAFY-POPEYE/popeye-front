@@ -1,7 +1,7 @@
 # step-3 둘러보기 계획 (FN-03 팝업 목록, FN-04 팝업 상세)
 
 - 작성일: 2026-12-14
-- 상태: 완료 (커밋과 PR 전)
+- 상태: 완료. `dev`에 합쳐짐 (PR #5, `f4ba4f3`)
 - 브랜치: `feat-popup` (`dev`에서 분기. 로컬 `dev`는 원격 `b728fd5`(PR #4 합친 뒤)로 빨리 감기한 다음 분기)
 - 관련 문서: `docs/02-screens.md` FN-03·FN-04, 4절 / `docs/03-api.md` API-03·04·05·06 / `docs/04-resilience.md` 1·5·10·12절 / `docs/05-design.md` 3·4절 / `docs/06-open-questions.md` A-10, C-6, C-9 / 시안 Main, ListEmpty, ListFailed, PopupDetail, PopupDetailOpen, PopupDetailGuest, PopupDetailReserved, NotFound
 

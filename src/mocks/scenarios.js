@@ -1,5 +1,6 @@
 import { HttpResponse, delay, http } from 'msw';
 import {
+  ADMIN_LOGIN_BODY,
   BUSY_HTML,
   FIXTURE_POPUP_ID,
   MY_STATUS_BODIES,
@@ -9,8 +10,14 @@ import {
   pageOf,
 } from './fixtures/responses.js';
 import {
+  AI_OUTCOME,
+  resetAdminModel,
+  setFirstAiOutcome,
+} from './adminReportModel.js';
+import {
   API_BASE,
   createHostPopupFromRequest,
+  createReportFromRequest,
   mockNowMs,
   mockServerTime,
   replyPage,
@@ -52,6 +59,8 @@ const RESERVATION_URL = `${API_BASE}/reservations/:reservationId`;
 const MY_RESERVATIONS_URL = `${API_BASE}/members/me/reservations`;
 const HOST_POPUPS_URL = `${API_BASE}/host/popups`;
 const HOST_POPUP_URL = `${API_BASE}/host/popups/:popupId`;
+const ADMIN_REPORTS_URL = `${API_BASE}/admin/reports`;
+const ADMIN_ANY_URL = `${API_BASE}/admin/*`;
 
 const MANY_POPUPS_COUNT = 45;
 const OPENING_SOON_MS = 30 * 1000;
@@ -256,6 +265,15 @@ const saveHostThen = (respond) => async ({ request }) => {
   await createHostPopupFromRequest(request.clone());
   return respond();
 };
+
+// admin-create-timeout: 서버는 리포트를 만들었지만 응답이 없다
+const saveReportThen = (respond) => async ({ request }) => {
+  await createReportFromRequest(request.clone());
+  return respond();
+};
+
+// 관리자 시나리오는 모두 MSW 로그인이 관리자 계정을 준다 (FN-14)
+const adminLogin = http.post(LOGIN_URL, () => HttpResponse.json(ADMIN_LOGIN_BODY));
 
 /**
  * @typedef {Object} Scenario
@@ -598,6 +616,73 @@ export const SCENARIOS = {
       ))),
     ],
   },
+
+  // 관리자 리포트 (10단계). 모두 관리자로 로그인한다. 목록과 상세의 조회 실패는 busy, timeout,
+  // network-down으로 본다 (그 시나리오는 일반 회원 로그인이므로 관리자로 로그인한 뒤 고른다)
+  admin: {
+    description: '로그인(API-02)이 관리자 계정. 리포트를 만들면 5초 뒤 AI 해석이 끝남',
+    handlers: [adminLogin],
+  },
+  'admin-empty': {
+    description: '관리자 리포트 목록(ADMIN-01)이 빈 목록',
+    handlers: [
+      adminLogin,
+      http.get(ADMIN_REPORTS_URL, () => HttpResponse.json({
+        code: 'ADMIN_REPORT_LIST',
+        data: pageOf([]),
+      })),
+    ],
+  },
+  'admin-no-metrics': {
+    description: '리포트 만들기(ADMIN-02)가 422 REPORT_NO_METRICS (그 구간에 지표가 없음)',
+    handlers: [
+      adminLogin,
+      http.post(ADMIN_REPORTS_URL, failJson(422, 'REPORT_NO_METRICS', '이 구간에는 기록이 없어요.')),
+    ],
+  },
+  'admin-metrics-down': {
+    description: '리포트 만들기(ADMIN-02) 첫 요청이 502 METRICS_UNAVAILABLE (모니터링이 응답하지 않음), '
+      + '그다음은 정상',
+    handlers: [
+      adminLogin,
+      http.post(ADMIN_REPORTS_URL, failTimes(1, failJson(
+        502,
+        'METRICS_UNAVAILABLE',
+        '지표를 불러오지 못했어요.',
+      ))),
+    ],
+  },
+  'admin-create-busy': {
+    description: '리포트 만들기(ADMIN-02)가 503(HTML)을 두 번 준 뒤 정상',
+    handlers: [adminLogin, http.post(ADMIN_REPORTS_URL, failTimes(2, busyHtml))],
+  },
+  'admin-create-timeout': {
+    description: '리포트 만들기(ADMIN-02) 첫 요청은 서버가 만든 뒤 응답 없음(시간 초과), 그다음은 정상',
+    handlers: [adminLogin, http.post(ADMIN_REPORTS_URL, failTimes(1, saveReportThen(hang)))],
+  },
+  'admin-ai-failed': {
+    description: '새로 만든 리포트의 첫 AI 해석이 FAILED, 다시 받으면 COMPLETED',
+    handlers: [adminLogin],
+    setup: () => setFirstAiOutcome(AI_OUTCOME.FAILED),
+  },
+  'admin-ai-invalid': {
+    description: '새로 만든 리포트의 첫 AI 해석이 COMPLETED인데 답의 형식이 틀림, 다시 받으면 정상',
+    handlers: [adminLogin],
+    setup: () => setFirstAiOutcome(AI_OUTCOME.INVALID),
+  },
+  'admin-ai-mismatch': {
+    description: '새로 만든 리포트의 첫 AI 해석이 표에 없는 숫자를 근거로 듦 (evidenceMismatch), '
+      + '다시 받으면 정상',
+    handlers: [adminLogin],
+    setup: () => setFirstAiOutcome(AI_OUTCOME.MISMATCH),
+  },
+  'admin-forbidden': {
+    description: '로그인은 관리자 계정인데 관리자 API(ADMIN-01~04)가 모두 403 FORBIDDEN',
+    handlers: [
+      adminLogin,
+      http.all(ADMIN_ANY_URL, failJson(403, 'FORBIDDEN', '접근 권한이 없어요.')),
+    ],
+  },
 };
 
 /**
@@ -611,6 +696,7 @@ export const selectScenario = (search = window.location.search) => {
     sessionStorage.removeItem(STORAGE_KEY);
     resetQueueModel();
     resetHostModel();
+    resetAdminModel();
   }
   if (requested && requested !== 'off') sessionStorage.setItem(STORAGE_KEY, requested);
 
