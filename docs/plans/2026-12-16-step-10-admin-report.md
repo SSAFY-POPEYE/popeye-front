@@ -1,7 +1,7 @@
 # step-10 관리자 리포트 (FN-14, FN-15) 계획
 
 - 작성일: 2026-12-16
-- 상태: 완료 (12-16). 커밋함 (`feat-admin`, 커밋 7개), 푸시와 PR 전
+- 상태: 완료. `dev`에 합쳐짐 (PR #12, `603715b`). 이 상태 줄과 10단계 세션 기록은 합친 뒤에 써서 다음 PR에 넣음
 - 브랜치: `feat-admin` (`dev` `eee6c01`에서 분기)
 - 관련 문서: `docs/02-screens.md` 1절, FN-14, FN-15, 6절 / `docs/03-api.md` API-02 `role` / `docs/06-open-questions.md` A-11, A-12, C-2 / `docs/07-plan.md` 10단계
 
