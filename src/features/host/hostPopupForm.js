@@ -1,6 +1,9 @@
+import { kstDate } from '@/shared/time/kst.js';
+
 // 팝업 등록의 입력 검사와 보낼 본문 (docs/02-screens.md FN-13, docs/03-api.md API-15).
 // 화면에서 먼저 검사하고(회원가입 F-15와 같이), 서버의 fieldErrors도 같은 칸 아래에 보여준다.
 // 최종 판단은 서버가 한다. 입력 상한은 검사하지 않는다 (06-open-questions C-11).
+// 운영 시작일의 하한(오늘)만 화면에서 임시로 검사한다. 서버는 지난 날짜도 받는다 (06 F-80, T-10).
 // 시각은 모두 한국 시간이다. 날짜와 시각을 합쳐 +09:00이 붙은 시각으로 보낸다.
 
 const DATE_PATTERN = /^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/;
@@ -16,6 +19,7 @@ const MESSAGE = Object.freeze({
   description: '소개를 입력해 주세요',
   dateFormat: 'YYYY.MM.DD 형식으로 입력해 주세요',
   dateTimeFormat: 'YYYY.MM.DD HH:MM 형식으로 입력해 주세요',
+  startPast: '오늘 이후의 날짜를 입력해 주세요',
   timeFormat: 'HH:MM 형식으로 입력해 주세요',
   endDate: '종료일은 시작일과 같거나 늦어야 해요',
   opensPast: '지금보다 늦은 시각을 입력해 주세요',
@@ -197,7 +201,8 @@ const rowErrors = (rows, period) => Object.fromEntries(rows.flatMap((row, index)
 /**
  * 틀린 칸과 문구를 돌려준다. 모두 맞으면 fields와 rows가 빈 객체다.
  * @param {Object} form 화면에 입력한 그대로의 값 (timeSlots는 TimeSlotRow[])
- * @param {number} serverNowMs serverClock.now(). 예약 오픈 시각은 지금보다 늦어야 한다
+ * @param {number} serverNowMs serverClock.now(). 운영 시작일은 오늘(한국 날짜)이거나 그 뒤여야 하고,
+ *   예약 오픈 시각은 지금보다 늦어야 한다
  * @returns {FormErrors}
  */
 export const validateHostPopup = (form, serverNowMs) => {
@@ -208,7 +213,11 @@ export const validateHostPopup = (form, serverNowMs) => {
 
   const start = parseDate(form.operationStartDate);
   const end = parseDate(form.operationEndDate);
-  if (!start) fields.operationStartDate = MESSAGE.dateFormat;
+  if (!start) {
+    fields.operationStartDate = MESSAGE.dateFormat;
+  } else if (start < kstDate(serverNowMs)) {
+    fields.operationStartDate = MESSAGE.startPast;
+  }
   if (!end) fields.operationEndDate = MESSAGE.dateFormat;
   if (start && end && end < start) fields.operationEndDate = MESSAGE.endDate;
   const period = start && end && end >= start ? { start, end } : null;
