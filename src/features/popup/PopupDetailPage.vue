@@ -75,7 +75,11 @@ const infoRows = computed(() => {
   } = popup.value;
   return [
     { icon: 'location', label: '장소', value: location },
-    { icon: 'calendar', label: '운영 기간', value: formatPeriod(operationStartDate, operationEndDate) },
+    {
+      icon: 'calendar',
+      label: '운영 기간',
+      value: formatPeriod(operationStartDate, operationEndDate, serverNow.value),
+    },
     { icon: 'clock', label: '예약 오픈', value: formatDateTime(bookingOpensAt) },
     { icon: 'users', label: '최대 동반 인원', value: `${maxCompanions}명` },
   ];

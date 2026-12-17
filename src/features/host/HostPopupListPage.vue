@@ -50,7 +50,7 @@ const isEmpty = computed(() => Boolean(data.value) && items.value.length === 0);
 const rows = computed(() => items.value.map((popup) => ({
   popupId: popup.popupId,
   name: popup.name,
-  period: formatPeriod(popup.operationStartDate, popup.operationEndDate),
+  period: formatPeriod(popup.operationStartDate, popup.operationEndDate, serverNow.value),
   opensAt: formatDateTime(popup.bookingOpensAt),
   status: hostStatus(popup, serverNow.value),
 })));

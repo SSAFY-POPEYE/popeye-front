@@ -21,6 +21,10 @@ const props = defineProps({
 
 const status = computed(() => displayStatus(props.popup, props.serverNow));
 const isUpcoming = computed(() => status.value?.status === 'UPCOMING');
+const period = computed(() => {
+  const { operationStartDate, operationEndDate } = props.popup;
+  return formatPeriod(operationStartDate, operationEndDate, props.serverNow);
+});
 </script>
 
 <template>
@@ -55,7 +59,7 @@ const isUpcoming = computed(() => status.value?.status === 'UPCOMING');
           name="calendar"
           :size="16"
         />
-        <span>{{ formatPeriod(popup.operationStartDate, popup.operationEndDate) }}</span>
+        <span>{{ period }}</span>
       </p>
     </div>
     <div
