@@ -1,7 +1,7 @@
 # step-9 전체 흐름 연결 확인 계획
 
 - 작성일: 2026-12-15
-- 상태: 완료. `dev`에 합쳐짐 (PR #11, `eee6c01`). 9단계 세션 기록 커밋은 PR #11 뒤에 푸시돼 10단계 PR에 넣음. 12-16 오후 `a6d524a` 연결은 `chore-connect-queue`에서 진행 (커밋 전)
+- 상태: 완료. `dev`에 합쳐짐 (PR #11, `eee6c01`). 9단계 세션 기록 커밋은 PR #11 뒤에 푸시돼 10단계 PR에 넣음. 12-16 오후 `a6d524a` 연결은 `dev`에 합쳐짐 (PR #13, `34772f0`). 이 상태 줄과 12-16 밤 세션 기록은 합친 뒤에 써서 다음 PR에 넣음. 12-17 `3627bea` 연결은 `chore-connect-reservation`에서 확인까지 끝남 (PR 전).
 - 브랜치: `chore-connect-api` (`dev` `f2011f6`에서 분기)
 - 관련 문서: `docs/07-plan.md` 9단계와 "실제 API 연결", `docs/08-local-backend.md` 3~5절, `docs/03-api.md` 1·5절, `docs/06-open-questions.md` A-1, E-4
 
@@ -239,3 +239,58 @@ DB는 V10(`queue_control`, `queue_reservation_claims`)이 생겼다. 로컬에�
 ### 변경 기록
 
 - 12-16: 브랜치 준비에서 `git checkout dev`가 실패했다. `feat-admin`에 커밋 전인 10단계 계획 파일이 옛 `dev`의 같은 파일을 덮게 되어 막혔다. 명령을 파이프로 이어 써서 실패가 가려졌고, 다음 명령 `git merge --ff-only origin/dev`가 `feat-admin`에서 돌았다. 그래서 로컬 `feat-admin`이 `dbf713b` → `603715b`로 fast-forward됐다 (푸시 안 함). 서산 허락을 받아 `git branch -f feat-admin dbf713b`로 되돌렸다. `chore-connect-queue`는 의도대로 `603715b`에서 만들어졌다. `dev`는 `git fetch origin dev:dev`로 맞췄다.
+
+## 백엔드 `3627bea` 연결 (12-17, 승인됨)
+
+백엔드 `main`을 풀했다 (`a6d524a` → `3627bea`). 새로 생긴 것은 PR #79(API-11·12 대기열 연동) 하나다. DB는 V11(`queue_reservation_claims`의 키 유일 제약 삭제)이 생겼다.
+
+core를 `QUEUE_BASE_URL`(queue-app 주소)과 함께 띄우면 API-11·12가 queue-app에 입장 토큰을 확인한다. 이 값이 없으면 예전처럼 501이다. 로컬에서 두 앱을 띄워 scratchpad 스크립트로 불렀다 (팝업 74·142). 응답 모양, 상태 코드, `code`, 캐시 헤더가 `03-api.md`·`fixtures`와 같았다. queue-app을 끄면 API-11·12가 503 `SERVICE_BUSY`(`Retry-After: 1`)를 주고, 이미 확정된 예약은 키와 상관없이 200으로 돌려준다.
+
+- 브랜치: `chore-connect-reservation` (`test-loadtest` `181f782`에서 분기). `181f782`(12-16 밤 세션 기록과 이 문서의 상태 줄)도 step-9 문서를 고쳐서, `dev`에서 따면 다음 PR에서 같은 줄이 부딪힌다. 그래서 이 PR에 함께 넣는다.
+- 하지 않는 것:
+  - F-70의 화면 처리. 서산이 정할 항목이라 결과만 적는다.
+  - `03-api.md`, `endpoints.js`, `fixtures`, `errors.js` 수정. 어긋난 곳이 없다.
+  - 명세에 없는 동작 두 가지(예약 뒤 API-11 403, `REQUEST_IN_PROGRESS`의 뜻)의 코드 처리. `06` F-78·F-79에 기록만 한다.
+  - `vite.config.js` 수정, C-1·C-11·F-63, 관리자 리포트, 백엔드 저장소 수정, 새 테스트.
+
+### 구현 순서
+
+- [x] 1. 브랜치 준비 (`test-loadtest` `181f782`에서 `chore-connect-reservation`)
+- [x] 2. `mockedApis.js`에서 API-11·12를 뺀다
+- [x] 3. 화면 확인 (기본 설정, 백엔드 두 앱 켬, core는 `QUEUE_BASE_URL`로)
+  - a. 줄 서기 → 대기 → 입장 → 예약 화면. 실제 시간대, API-10 호출, 남은 시간, 요청 헤더
+  - b. 예약하기 → 201 → 완료 화면
+  - c. 완료 뒤 뒤로 가기, 예약 화면 주소 직접 입력 → 완료 화면
+  - d. 예약 전 새로고침 → 그대로 머묾
+  - e. 두 탭에서 다른 시간대로 예약 → 먼저 잡힌 예약을 보여줌
+  - f. queue-app만 끄고 예약하기 → 재시도 안내, 보던 내용 유지 → 다시 켜면 같은 키로 201
+  - g. `?mock=` 시나리오: `reserve-timeout-saved`, `reserve-in-progress`, `slots-sold-out`, `entry-not-started`, `off`
+  - h. (시간이 되면) 5분 만료
+- [x] 4. 문서 (`08` 2·3·5·6절, `06` F-70·F-78·F-79, 이 문서)
+- [x] 5. `lint`, `test`, `build`
+
+### 커밋 단위 (할 때마다 허락받음)
+
+1. `chore(mocks): API-11·12를 MSW 목록에서 제외` (`mockedApis.js`)
+2. `docs: 백엔드 3627bea 연결 결과` (`08`, `06`, 이 문서)
+
+### 결과
+
+자세한 표는 `docs/08-local-backend.md` 6절 끝 "12-17"에 있다.
+
+- **같음:** API-11·12의 응답 모양, 상태 코드, `code`, 캐시 헤더. `03-api.md`, `endpoints.js`, `fixtures`, `errors.js`는 고치지 않았다.
+- **화면 (기본 설정):**
+  - 줄 서기 → 대기 → 입장 → 예약 → 완료까지 처음으로 실제 서버만으로 이어졌다. F-70의 멈춤이 없어졌고, 화면이 API-10을 부른다.
+  - 새로고침, 완료 뒤 뒤로 가기, 주소 직접 입력, 두 탭 예약, 5분 만료가 명세대로 끝났다.
+  - queue-app이 꺼지자 API-12 503을 같은 키로 약 1초마다 다시 보냈다. 보던 화면은 지우지 않고 "접속이 많아 다시 시도하고 있어요"를 보여줬다. 다시 켜자 201로 완료 화면에 갔다.
+- **명세에 없는 동작:** F-78(예약 뒤 API-11 403, 화면 영향 없음), F-79(`REQUEST_IN_PROGRESS`의 뜻). 둘 다 고치지 않았다.
+- **시나리오:** `slots-sold-out`, `reserve-in-progress`, `entry-not-started`, `reserve-timeout-saved`, `off`가 모두 안내와 함께 끝났다 (바꾸기 전과 나란히 비교하지는 않았다).
+- **명령:** `lint` 통과, `test` 6개 파일 60개 통과, `build` 통과.
+  - 가장 큰 파일은 `index` 155.99 kB / gzip 57.38 kB, `ReservePage` 17.75 kB / gzip 6.79 kB. 12-16과 같다.
+  - 앱 번들에는 MSW 코드가 없다 (`setupWorker`, 시나리오 문자열 검색 0건). 다만 `dist/mockServiceWorker.js`는 있다. 12-13부터 `public/`에 있던 파일이 그대로 복사된 것이다. 12-16 결과의 "`dist`에 MSW 파일 없음"은 틀린 기록이다. 이번 변경과는 관계없다.
+- **확인하지 못한 것:**
+  - 실제 서버의 `SLOT_SOLD_OUT`·`POPUP_SOLD_OUT`. 남은 자리가 8~24라 직접 채우기 어렵다.
+  - 실제 서버의 시간 초과, 같은 키·다른 키의 `REQUEST_IN_PROGRESS`.
+  - `VITE_USE_MOCK=false`인 개발 서버.
+
+### 변경 기록
