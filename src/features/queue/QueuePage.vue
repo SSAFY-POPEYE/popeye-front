@@ -6,6 +6,7 @@ import { formatClock } from '@/shared/time/kst.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
+import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import ProgressBar from '@/shared/ui/ProgressBar.vue';
 import StatCard from '@/shared/ui/StatCard.vue';
@@ -52,11 +53,25 @@ const CHECKING_NOTICE = Object.freeze({
 const POLL_SECONDS = QUEUE_POLL_MS / 1000;
 const GRACE_MINUTES = ENTRY_GRACE_SEC / 60;
 
-/** 맨 위 안내 띠. 30초가 넘었거나 오프라인이면 FN-11 안내, 처음 확인이 실패하는 중이면 다시 연결 안내 */
-const topNotice = computed(() => {
+/** 연결 안내. 30초가 넘었거나 오프라인이면 FN-11 안내, 처음 확인이 실패하는 중이면 다시 연결 안내 */
+const connectionNotice = computed(() => {
   if (phase.value === 'leaving') return null;
   if (notice.value) return notice.value;
   return phase.value === 'checking' && reconnecting.value ? CHECKING_NOTICE : null;
+});
+
+/**
+ * 화면 아래에 떠 있는 안내 (06-open-questions F-81). 끼어들어 번호와 "다시 줄 서기" 버튼을 밀지 않게
+ * 맨 위 띠와, 번호가 지나간 화면의 다시 줄 서기 안내·실패 문구를 여기로 모았다
+ */
+const floatingNotices = computed(() => {
+  const passed = phase.value === 'passed';
+  return [
+    connectionNotice.value && { id: 'connection', ...connectionNotice.value },
+    passed && joinNotice.value && { id: 'join', ...joinNotice.value },
+    passed && !joinNotice.value && joinMessage.value
+      && { id: 'join-failed', tone: 'error', title: joinMessage.value },
+  ].filter(Boolean);
 });
 
 const isEntering = computed(() => phase.value === 'entering');
@@ -94,13 +109,6 @@ const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%
 
 <template>
   <div class="mx-auto flex w-full max-w-[720px] flex-col gap-7 pt-2">
-    <NoticeBand
-      v-if="topNotice"
-      :tone="topNotice.tone"
-      :title="topNotice.title"
-      :description="topNotice.description"
-    />
-
     <div
       v-if="phase === 'waiting' || phase === 'entering'"
       class="flex flex-col items-center gap-7 text-center"
@@ -198,19 +206,6 @@ const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%
           :value="currentText"
         />
       </div>
-      <NoticeBand
-        v-if="joinNotice"
-        class="w-full text-left"
-        :tone="joinNotice.tone"
-        :title="joinNotice.title"
-        :description="joinNotice.description"
-      />
-      <NoticeBand
-        v-else-if="joinMessage"
-        class="w-full text-left"
-        tone="error"
-        :title="joinMessage"
-      />
       <div class="flex flex-wrap justify-center gap-2.5">
         <BaseButton
           icon="ticket"
@@ -228,5 +223,7 @@ const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%
         </ButtonLink>
       </div>
     </div>
+
+    <FloatingNotices :notices="floatingNotices" />
   </div>
 </template>
