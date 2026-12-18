@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { formatVisit } from '@/shared/time/kst.js';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
-import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
 import { usePopupHeader } from '@/shared/ui/headerContext.js';
 import ReserveCountdown from './ReserveCountdown.vue';
 import ReserveExpiredDialog from './ReserveExpiredDialog.vue';
@@ -82,6 +82,17 @@ const JUST_CLOSED_NOTICE = Object.freeze({
 });
 
 const showsSlots = computed(() => phase.value === 'choosing' || phase.value === 'sold-out');
+
+/**
+ * 화면 아래에 떠 있는 안내 (06-open-questions F-81). 끼어들어 시간대와 예약하기 버튼을 밀지 않게
+ * 맨 위 띠와 요약 카드 안의 띠를 모두 여기로 모았다. 연결 안내, 방금 마감, 예약 진행 안내 또는 실패 문구 순서
+ */
+const floatingNotices = computed(() => [
+  notice.value && { id: 'connection', ...notice.value },
+  justClosed.value && phase.value === 'choosing' && { id: 'just-closed', ...JUST_CLOSED_NOTICE },
+  submitNotice.value && { id: 'submit', ...submitNotice.value },
+  !submitNotice.value && message.value && { id: 'failed', tone: 'error', title: message.value },
+].filter(Boolean));
 </script>
 
 <template>
@@ -113,19 +124,6 @@ const showsSlots = computed(() => phase.value === 'choosing' || phase.value === 
       </ButtonLink>
     </section>
 
-    <NoticeBand
-      v-if="notice"
-      :tone="notice.tone"
-      :title="notice.title"
-      :description="notice.description"
-    />
-    <NoticeBand
-      v-if="justClosed && phase === 'choosing'"
-      :tone="JUST_CLOSED_NOTICE.tone"
-      :title="JUST_CLOSED_NOTICE.title"
-      :description="JUST_CLOSED_NOTICE.description"
-    />
-
     <div
       v-if="showsSlots"
       class="flex flex-wrap items-start gap-8"
@@ -155,11 +153,11 @@ const showsSlots = computed(() => phase.value === 'choosing' || phase.value === 
         :max-companions="maxCompanions"
         :busy="sending"
         :disabled="!selectedSlot || locked"
-        :notice="submitNotice"
-        :message="message"
         @reserve="reserveSelected"
       />
     </div>
+
+    <FloatingNotices :notices="floatingNotices" />
   </div>
 
   <ReserveExpiredDialog
