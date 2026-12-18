@@ -243,6 +243,19 @@ export const validateHostPopup = (form, serverNowMs) => {
   return { fields, rows: rowErrors(rows, period) };
 };
 
+const filled = (text) => text.trim() !== '';
+
+/**
+ * 작성 중인가. 위쪽 칸이나 시간대 행의 칸에 공백이 아닌 글자가 하나라도 있으면 true.
+ * 빈 시간대 행을 더하거나 지운 것만으로는 false다. 나가기 확인 창을 띄울지 정한다 (06 F-82, T-12).
+ * @param {Object} form 화면에 입력한 그대로의 값 (timeSlots는 TimeSlotRow[])
+ * @returns {boolean}
+ */
+export const hasInput = (form) => {
+  return HOST_POPUP_FIELDS.some((field) => filled(form[field]))
+    || form.timeSlots.some((row) => TIME_SLOT_FIELDS.some((field) => filled(row[field])));
+};
+
 /**
  * 오류가 하나라도 있는가.
  * @param {FormErrors} errors
