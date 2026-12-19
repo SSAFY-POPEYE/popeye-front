@@ -1,7 +1,7 @@
 # T-06 날짜·시각을 브라우저 달력 입력으로 바꾸기 계획
 
 - 작성일: 2026-12-18
-- 상태: 완료. 12-19 커밋 (푸시는 따로 허락)
+- 상태: 완료. `dev`로 PR #16을 올림 (12-19, 합치기 전)
 - 브랜치: `claude/magical-hypatia-g1xbuu` (T-12 커밋 `f6d5c56` 위에 이어서)
 - 관련 문서: `docs/test-feedback.md` T-06, `docs/02-screens.md` FN-01·FN-13·FN-15, `docs/06-open-questions.md` F-15·F-60·F-76, `docs/05-design.md` 3·4절
 - 계획 문서: 승인 직후 `docs/plans/2026-12-18-T-06-date-inputs.md`로 저장 (화면 세 개의 입력 방식을 바꾸는 기능 작업)

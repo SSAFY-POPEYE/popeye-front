@@ -1,7 +1,7 @@
 # FN-11 떠 있는 안내 (T-01~T-03) 계획
 
 - 작성일: 2026-12-17
-- 상태: 완료. 12-18 커밋 (푸시는 따로 허락)
+- 상태: 완료. `dev`로 PR #16을 올림 (12-19, 합치기 전)
 - 브랜치: `claude/magical-hypatia-g1xbuu` (T-10 커밋 `b50af16` 위에 이어서. 서산 지시 "바로 이 브랜치에서")
 - 관련 문서: `docs/test-feedback.md` T-01·T-02·T-03, `docs/02-screens.md` FN-06·07·08·11, `docs/04-resilience.md` 8절, `docs/05-design.md` 3절 `NoticeBand`·4절 "예약 화면의 진행 띠"
 - 계획 문서: 승인 직후 `docs/plans/2026-12-17-FN-11-floating-notice.md`로 저장 (화면 두 개의 동작을 바꾸는 기능 작업이라 버그 수정이 아님)
