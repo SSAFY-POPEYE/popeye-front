@@ -4,6 +4,7 @@ import FieldError from './FieldError.vue';
 
 // 라벨, 입력, 도움말, 오류 (docs/05-design.md 3절, 시안 Signup·SignupError).
 // 오류가 나도 입력한 값을 지우지 않는다 (CLAUDE.md 규칙 3). 오류가 있으면 도움말 대신 보여준다.
+// 날짜·시각은 브라우저 기본 입력(date, time)을 쓴다. 글자로 모양을 맞춰 쓰게 하지 않는다 (test-feedback T-06).
 const model = defineModel({
   type: String,
   required: true,
@@ -22,7 +23,7 @@ const props = defineProps({
   type: {
     type: String,
     default: 'text',
-    validator: (value) => ['text', 'email', 'password', 'tel'].includes(value),
+    validator: (value) => ['text', 'email', 'password', 'tel', 'date', 'time'].includes(value),
   },
   placeholder: {
     type: String,
@@ -43,6 +44,16 @@ const props = defineProps({
     default: '',
   },
   inputmode: {
+    type: String,
+    default: '',
+  },
+  /** date·time 칸에서 고를 수 있는 가장 이른 값. 예: 2026-12-18. 최종 검사는 부모가 한다 */
+  min: {
+    type: String,
+    default: '',
+  },
+  /** date·time 칸에서 고를 수 있는 가장 늦은 값 */
+  max: {
     type: String,
     default: '',
   },
@@ -73,6 +84,8 @@ const describedBy = computed(() => {
       :placeholder="placeholder || undefined"
       :autocomplete="autocomplete || undefined"
       :inputmode="inputmode || undefined"
+      :min="min || undefined"
+      :max="max || undefined"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
       class="h-12 w-full min-w-0 rounded-button border bg-surface px-3.5 text-base text-text"
