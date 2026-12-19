@@ -85,7 +85,8 @@ Tailwind v4의 `@theme`에 아래 이름으로 넣는다. 색을 컴포넌트에
 | `NoticeBand` | 안내 띠. `role="status"`, 아이콘 + 제목(15px 600) + 설명(14px). 안쪽 여백 14px 16px, 모서리 12px. 종류: 정보(파란 바탕, 동그라미 i), 완료(`surface-sub` 바탕, `border` 테두리, 파란 체크. 시안 Login의 가입 직후), 주의(노란 바탕, 도는 표시. 다시 시도하는 중), 오류(빨간 바탕, 삼각형. 30초 넘게 실패). 장애 안내(FN-11)도 이것으로 보여준다 |
 | `FloatingNotices` | 화면 아래에 떠 있는 안내. 예약·대기 화면만 쓴다 (2026-12-17 서산 결정, `06` F-81). 안에는 `NoticeBand`를 그대로 쓰고, 여러 개면 8px 간격으로 쌓는다. 가운데, 최대 폭 480px, 좌우 16px, 아래 16px(+ 휴대폰 안전 영역), `z-40`(만료 창 아래), 그림자 `shadow-lg`. 보던 내용 위에 얹어 아무것도 밀지 않는다. 안내를 누르면 아래 버튼이 눌리지 않는다. 안내가 있는 동안 문서 끝에 안내 높이만큼 빈 자리를 두어, 가려진 버튼까지 내릴 수 있다 |
 | `FieldError` | 입력 칸 아래의 오류 문구. `fieldErrors`의 `reason`을 그대로 보여준다 |
-| `TextField` | 라벨, 입력, 오류. 오류가 나도 입력한 값을 지우지 않는다 |
+| `TextField` | 라벨, 입력, 오류. 오류가 나도 입력한 값을 지우지 않는다. 날짜·시각은 `type="date"`·`"time"`(브라우저 기본 입력)과 `min`·`max`를 쓴다. 글자로 모양을 맞춰 쓰게 하지 않는다 (2026-12-18, `06` F-83) |
+| `DateTimeField` | 라벨 하나 아래에 날짜 칸(`date`)과 시각 칸(`time`), 도움말·오류 한 줄. 넓으면 나란히, 좁으면(한 칸 160px 미만) 위아래로. 값은 `"2026-12-26 10:00"` 문자열 하나. 예약 오픈 시각, 리포트 시작·끝 시각 (2026-12-18, `06` F-83) |
 | `StatCard` | 라벨(14px, `text-muted`) + 숫자(28px 700) + 단위(16px 600). 안쪽 여백 20px 24px, 모서리 16px. 대기 화면의 "현재 입장 번호", "내 차례까지". 지나간 번호는 `text-muted`와 취소선 (시안 QueuePassed) |
 | `ProgressBar` | `role="progressbar"`. `tone`으로 세 모양: 대기(높이 8px, `track` 바탕에 `primary` 막대, 시안 QueueWaiting), 남은 예약 시간(6px, `border` 바탕에 `text` 막대, 시안 Reserve), 1분 이하·만료(6px, `danger-soft-border` 바탕에 `danger-border` 막대, 시안 ReserveLastMinute) |
 | `Countdown` | `serverClock` 기준으로 남은 시간을 `mm:ss`로 보여준다. 예약 화면만 쓰므로 `features/reservation/ReserveCountdown.vue`에 두었다 (2026-12-15) |
