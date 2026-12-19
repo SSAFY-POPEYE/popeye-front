@@ -39,6 +39,11 @@ const RETRYING_NOTICE = Object.freeze({
 /** 가입 결과를 모를 때 (명세 문구. 시안이 없어 정보 색) */
 const UNCERTAIN_MESSAGE = '가입 결과를 확인하지 못했어요. 로그인해 보세요';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 생년월일은 오늘보다 이전이어야 한다. 달력에서 오늘부터는 고를 수 없게 한다 (06-open-questions F-83).
+// 최종 검사는 validateSignup이 한다. 화면을 여는 때의 서버 시각으로 한 번 정한다
+const latestBirthDate = kstDate(serverClock.now() - DAY_MS);
+
 const route = useRoute();
 const router = useRouter();
 
@@ -240,8 +245,9 @@ const submit = async () => {
         <TextField
           id="signup-birthDate"
           v-model="form.birthDate"
+          type="date"
           label="생년월일"
-          placeholder="YYYY.MM.DD"
+          :max="latestBirthDate"
           autocomplete="bday"
           :error="errors.birthDate"
         />
