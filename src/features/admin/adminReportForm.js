@@ -3,13 +3,14 @@ import { parseDateTime } from '@/features/host/hostPopupForm.js';
 
 // 리포트 만들기의 입력 검사와 보낼 본문 (docs/02-screens.md FN-15 "구간을 잘못 고름").
 // 화면에서 먼저 검사하고(팝업 등록 F-60과 같이), 서버의 fieldErrors도 같은 칸 아래에 보여준다.
-// 최종 판단은 서버가 한다. 시각은 팝업 등록과 같은 YYYY.MM.DD HH:MM 한국 시간이다.
+// 최종 판단은 서버가 한다. 시각은 팝업 등록의 예약 오픈 시각과 같이 날짜 칸 + 시각 칸(DateTimeField)으로
+// 받는 한국 시간이다 (06-open-questions F-83).
 
 const MINUTE_MS = 60 * 1000;
 
-// 문구. 시안이 없어 같은 말투로 새로 쓴 것과 팝업 등록의 형식 문구 (10단계 계획)
+// 문구. 시안이 없어 같은 말투로 새로 쓴 것과 팝업 등록의 날짜와 시각 문구 (10단계 계획, F-83)
 const MESSAGE = Object.freeze({
-  dateTimeFormat: 'YYYY.MM.DD HH:MM 형식으로 입력해 주세요',
+  dateTimeFormat: '날짜와 시각을 입력해 주세요',
   endBeforeStart: '끝 시각은 시작 시각보다 늦어야 해요',
   future: '지금보다 이른 시각을 입력해 주세요',
   tooLong: `구간은 ${ADMIN_REPORT_MAX_MINUTES}분 이하로 골라 주세요`,
@@ -21,7 +22,7 @@ export const REPORT_FIELDS = Object.freeze(['from', 'to', 'memo']);
 
 /**
  * @typedef {Object} ReportForm 화면에 입력한 그대로의 값
- * @property {string} from 2026.12.20 14:00
+ * @property {string} from 2026-12-20 14:00 (DateTimeField의 값)
  * @property {string} to
  * @property {string} memo
  */

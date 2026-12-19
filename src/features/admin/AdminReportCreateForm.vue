@@ -1,9 +1,17 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import {
+  computed,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { UNKNOWN_ERROR_MESSAGE } from '@/shared/api/errors.js';
 import { ADMIN_REPORT_MAX_MINUTES } from '@/shared/config.js';
+import { kstDate } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
+import { useServerNow } from '@/shared/time/useServerNow.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
+import DateTimeField from '@/shared/ui/DateTimeField.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
 import {
@@ -26,6 +34,11 @@ const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]
 const ROW_CLASS = 'grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
 
 const form = reactive(emptyReportForm());
+
+// 구간은 지나간 시각만 고른다. 날짜 칸에서 오늘 뒤를 고를 수 없게 한다 (06-open-questions F-83).
+// 최종 검사는 validateReportForm이 한다. 오늘은 서버 시각의 한국 날짜다
+const serverNow = useServerNow();
+const today = computed(() => kstDate(serverNow.value));
 const errors = reactive(Object.fromEntries(REPORT_FIELDS.map((field) => [field, ''])));
 /** 칸을 찾지 못한 서버의 문구 */
 const restErrors = ref([]);
@@ -99,18 +112,18 @@ const create = async () => {
         :disabled="busy"
       >
         <div :class="ROW_CLASS">
-          <TextField
+          <DateTimeField
             id="report-from"
             v-model="form.from"
             label="시작 시각"
-            placeholder="YYYY.MM.DD HH:MM"
+            :max-date="today"
             :error="errors.from"
           />
-          <TextField
+          <DateTimeField
             id="report-to"
             v-model="form.to"
             label="끝 시각"
-            placeholder="YYYY.MM.DD HH:MM"
+            :max-date="today"
             :error="errors.to"
           />
         </div>
