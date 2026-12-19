@@ -11,10 +11,13 @@ import {
 import { onBeforeRouteLeave } from 'vue-router';
 import { UNKNOWN_ERROR_MESSAGE } from '@/shared/api/errors.js';
 import { useAuthStore } from '@/shared/auth/authStore.js';
+import { kstDate } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
+import { useServerNow } from '@/shared/time/useServerNow.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
+import DateTimeField from '@/shared/ui/DateTimeField.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
@@ -28,6 +31,7 @@ import {
   fromServerErrors,
   hasErrors,
   hasInput,
+  parseDate,
   toHostPopupBody,
   validateHostPopup,
 } from './hostPopupForm.js';
@@ -172,6 +176,17 @@ const removeRow = (id) => {
   rowErrors.value = {};
 };
 
+// 날짜 칸에서 고를 수 있는 범위 (06-open-questions F-83). 달력에서 고를 수 없게 할 뿐이고 최종 검사는
+// validateHostPopup이 한다. 오늘은 서버 시각의 한국 날짜다
+const serverNow = useServerNow();
+const today = computed(() => kstDate(serverNow.value));
+const startDate = computed(() => parseDate(form.operationStartDate));
+const endDate = computed(() => parseDate(form.operationEndDate));
+const slotDateRange = computed(() => ({
+  min: startDate.value ?? today.value,
+  max: endDate.value ?? '',
+}));
+
 const capacityNotice = computed(() => {
   const summary = capacitySummary(form);
   if (!summary) return null;
@@ -314,25 +329,27 @@ const register = async () => {
             <TextField
               id="host-operationStartDate"
               v-model="form.operationStartDate"
+              type="date"
               label="운영 시작일"
-              placeholder="YYYY.MM.DD"
+              :min="today"
               :error="errors.operationStartDate"
             />
             <TextField
               id="host-operationEndDate"
               v-model="form.operationEndDate"
+              type="date"
               label="운영 종료일"
-              placeholder="YYYY.MM.DD"
+              :min="startDate ?? today"
               :error="errors.operationEndDate"
             />
           </div>
           <div :class="ROW_CLASS">
-            <TextField
+            <DateTimeField
               id="host-bookingOpensAt"
               v-model="form.bookingOpensAt"
               label="예약 오픈 시각"
-              placeholder="YYYY.MM.DD HH:MM"
               hint="가장 이른 방문 시간대보다 빨라야 해요"
+              :min-date="today"
               :error="errors.bookingOpensAt"
             />
             <TextField
@@ -359,6 +376,7 @@ const register = async () => {
             v-if="form.timeSlots.length > 0"
             :rows="form.timeSlots"
             :errors="rowErrors"
+            :date-range="slotDateRange"
             @update="updateRow"
             @remove="removeRow"
           />

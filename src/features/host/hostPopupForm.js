@@ -12,15 +12,16 @@ const DATE_TIME_PATTERN = /^(\S+)\s+(\S+)$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 const KST_SUFFIX = ':00+09:00';
 
-// 문구. 시안 HostNewError에 있는 것과, 없어서 같은 말투로 새로 쓴 것 (06-open-questions F-60)
+// 문구. 시안 HostNewError에 있는 것과, 없어서 같은 말투로 새로 쓴 것 (06-open-questions F-60).
+// 날짜·시각은 브라우저 기본 입력이라 다 채우지 않으면 값이 비어 있다. 그래서 "입력해 주세요"다 (F-83)
 const MESSAGE = Object.freeze({
   name: '이름을 입력해 주세요',
   location: '장소를 입력해 주세요',
   description: '소개를 입력해 주세요',
-  dateFormat: 'YYYY.MM.DD 형식으로 입력해 주세요',
-  dateTimeFormat: 'YYYY.MM.DD HH:MM 형식으로 입력해 주세요',
+  dateFormat: '날짜를 입력해 주세요',
+  dateTimeFormat: '날짜와 시각을 입력해 주세요',
   startPast: '오늘 이후의 날짜를 입력해 주세요',
-  timeFormat: 'HH:MM 형식으로 입력해 주세요',
+  timeFormat: '시각을 입력해 주세요',
   endDate: '종료일은 시작일과 같거나 늦어야 해요',
   opensPast: '지금보다 늦은 시각을 입력해 주세요',
   companions: '0 이상의 숫자로 입력해 주세요',
@@ -47,8 +48,8 @@ export const TIME_SLOT_FIELDS = Object.freeze(['date', 'startTime', 'endTime', '
 /**
  * @typedef {Object} TimeSlotRow 화면에 입력한 그대로의 시간대 한 줄
  * @property {number} id 화면에서만 쓰는 행 번호. 지워도 다른 행의 값이 섞이지 않게
- * @property {string} date 2026.12.26
- * @property {string} startTime 11:00
+ * @property {string} date 2026-12-26 (type="date"의 값)
+ * @property {string} startTime 11:00 (type="time"의 값)
  * @property {string} endTime 12:30
  * @property {string} capacity
  */
@@ -116,7 +117,7 @@ export const toKstTime = (date, time) => `${date}T${time}${KST_SUFFIX}`;
 
 /**
  * 예약 오픈 시각 입력을 한국 시간 시각으로 바꾼다. 모양이 다르면 null.
- * @param {string} text 2026.12.19 12:00
+ * @param {string} text 2026-12-19 12:00 (DateTimeField의 값. 2026.12.19 12:00도 받는다)
  * @returns {string|null}
  */
 export const parseDateTime = (text) => {
