@@ -2,18 +2,26 @@
 import {
   computed,
   nextTick,
+  onBeforeUnmount,
+  onMounted,
   reactive,
   ref,
   watch,
 } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import { UNKNOWN_ERROR_MESSAGE } from '@/shared/api/errors.js';
+import { useAuthStore } from '@/shared/auth/authStore.js';
+import { kstDate } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
+import { useServerNow } from '@/shared/time/useServerNow.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
+import DateTimeField from '@/shared/ui/DateTimeField.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
+import HostLeaveDialog from './HostLeaveDialog.vue';
 import HostTimeSlotRows from './HostTimeSlotRows.vue';
 import { maxVisitors } from './hostFormat.js';
 import {
@@ -22,6 +30,8 @@ import {
   emptyTimeSlot,
   fromServerErrors,
   hasErrors,
+  hasInput,
+  parseDate,
   toHostPopupBody,
   validateHostPopup,
 } from './hostPopupForm.js';
@@ -72,10 +82,60 @@ const {
   busy,
   uncertain,
   failureMessage,
+  created,
   notice,
   submit,
   discardKey,
 } = useCreateHostPopup();
+
+const auth = useAuthStore();
+
+/**
+ * 나가기를 물을 것인가 (test-feedback T-12, 06-open-questions F-82). 작성 중일 때만 묻는다.
+ * 등록에 성공해 상세로 갈 때와, 로그아웃·로그인 만료로 나갈 때는 묻지 않는다 (이미 로그아웃돼 남아도 등록할 수 없다)
+ */
+const asksBeforeLeaving = () => hasInput(form) && !created.value && auth.isLoggedIn;
+
+/** 열린 확인 창의 답을 받을 함수. 창이 닫혀 있으면 null */
+const leaveAnswer = ref(null);
+const confirmOpen = computed(() => leaveAnswer.value !== null);
+/** 창을 열기 전에 초점이 있던 곳. "계속 작성하기"면 돌려준다 */
+const focusBeforeDialog = { element: null };
+
+const answerLeave = async (leave) => {
+  const resolve = leaveAnswer.value;
+  leaveAnswer.value = null;
+  resolve?.(leave);
+  if (leave) return;
+  // 창이 닫히고 inert가 풀린 뒤에 초점을 옮길 수 있다
+  await nextTick();
+  focusBeforeDialog.element?.focus?.();
+};
+
+// 앱 안의 이동(뒤로 가기, 취소, 링크, 메뉴). false로 끝나면 Vue Router가 이동을 취소하고 주소를 되돌린다
+onBeforeRouteLeave(() => {
+  if (!asksBeforeLeaving()) return true;
+  // 창이 열린 채로 또 나가려 하면(뒤로 가기를 두 번 등) 앞의 이동만 취소하고 창은 그대로 둔다
+  if (leaveAnswer.value) {
+    leaveAnswer.value(false);
+  } else {
+    focusBeforeDialog.element = document.activeElement;
+  }
+  return new Promise((resolve) => {
+    leaveAnswer.value = resolve;
+  });
+});
+
+// 탭 닫기, 새로고침, 주소 직접 입력. 문구와 모양은 브라우저가 정한다
+const warnBeforeUnload = (event) => {
+  if (asksBeforeLeaving()) event.preventDefault();
+};
+onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload);
+});
 
 // 입력을 하나라도 고치면 다음 등록은 새 키로 보낸다 (04 4절 "입력을 고치기 전까지는 같은 키")
 watch(form, discardKey, { deep: true });
@@ -115,6 +175,17 @@ const removeRow = (id) => {
   form.timeSlots = form.timeSlots.filter((row) => row.id !== id);
   rowErrors.value = {};
 };
+
+// 날짜 칸에서 고를 수 있는 범위 (06-open-questions F-83). 달력에서 고를 수 없게 할 뿐이고 최종 검사는
+// validateHostPopup이 한다. 오늘은 서버 시각의 한국 날짜다
+const serverNow = useServerNow();
+const today = computed(() => kstDate(serverNow.value));
+const startDate = computed(() => parseDate(form.operationStartDate));
+const endDate = computed(() => parseDate(form.operationEndDate));
+const slotDateRange = computed(() => ({
+  min: startDate.value ?? today.value,
+  max: endDate.value ?? '',
+}));
 
 const capacityNotice = computed(() => {
   const summary = capacitySummary(form);
@@ -164,7 +235,10 @@ const register = async () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-[800px] flex-col gap-7">
+  <div
+    class="mx-auto flex w-full max-w-[800px] flex-col gap-7"
+    :inert="confirmOpen || undefined"
+  >
     <RouterLink
       :to="{ name: 'host-popup-list' }"
       class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
@@ -255,25 +329,27 @@ const register = async () => {
             <TextField
               id="host-operationStartDate"
               v-model="form.operationStartDate"
+              type="date"
               label="운영 시작일"
-              placeholder="YYYY.MM.DD"
+              :min="today"
               :error="errors.operationStartDate"
             />
             <TextField
               id="host-operationEndDate"
               v-model="form.operationEndDate"
+              type="date"
               label="운영 종료일"
-              placeholder="YYYY.MM.DD"
+              :min="startDate ?? today"
               :error="errors.operationEndDate"
             />
           </div>
           <div :class="ROW_CLASS">
-            <TextField
+            <DateTimeField
               id="host-bookingOpensAt"
               v-model="form.bookingOpensAt"
               label="예약 오픈 시각"
-              placeholder="YYYY.MM.DD HH:MM"
               hint="가장 이른 방문 시간대보다 빨라야 해요"
+              :min-date="today"
               :error="errors.bookingOpensAt"
             />
             <TextField
@@ -300,6 +376,7 @@ const register = async () => {
             v-if="form.timeSlots.length > 0"
             :rows="form.timeSlots"
             :errors="rowErrors"
+            :date-range="slotDateRange"
             @update="updateRow"
             @remove="removeRow"
           />
@@ -376,4 +453,10 @@ const register = async () => {
       </div>
     </form>
   </div>
+
+  <HostLeaveDialog
+    v-if="confirmOpen"
+    @stay="answerLeave(false)"
+    @leave="answerLeave(true)"
+  />
 </template>

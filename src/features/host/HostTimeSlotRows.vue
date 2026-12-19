@@ -16,16 +16,24 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  /**
+   * 날짜 칸에서 고를 수 있는 범위 { min, max } (2026-12-18 모양, 없으면 ''). 운영 기간에서 부모가 정한다.
+   * 달력에서 고를 수 없게 할 뿐이고 최종 검사는 hostPopupForm.js가 한다
+   */
+  dateRange: {
+    type: Object,
+    required: true,
+  },
 });
 
 const emit = defineEmits(['update', 'remove']);
 
-// placeholder는 입력 모양 안내다 (시안에 없음, 06-open-questions F-60)
+// 날짜·시각은 브라우저 기본 입력이다. 글자로 모양을 맞춰 쓰게 하지 않는다 (test-feedback T-06, 06 F-83)
 const COLUMNS = [
-  { field: 'date', label: '날짜', placeholder: 'YYYY.MM.DD' },
-  { field: 'startTime', label: '시작', placeholder: 'HH:MM' },
-  { field: 'endTime', label: '종료', placeholder: 'HH:MM' },
-  { field: 'capacity', label: '정원(건)', placeholder: '', inputmode: 'numeric' },
+  { field: 'date', label: '날짜', type: 'date' },
+  { field: 'startTime', label: '시작', type: 'time' },
+  { field: 'endTime', label: '종료', type: 'time' },
+  { field: 'capacity', label: '정원(건)', type: 'text', inputmode: 'numeric' },
 ];
 
 // 시안의 칸 이름 (aria-label)
@@ -49,6 +57,9 @@ const errorId = (row) => `host-slot-${row.id}-error`;
 /** 행의 칸 id. 검사에서 틀린 첫 칸에 초점을 줄 때 쓴다 */
 const inputId = (row, field) => `host-slot-${row.id}-${field}`;
 
+/** 날짜 칸에만 고를 수 있는 범위를 건다 */
+const rangeOf = (field, bound) => (field === 'date' && props.dateRange[bound]) || undefined;
+
 const onInput = (row, field, event) => {
   emit('update', row.id, field, event.target.value);
 };
@@ -56,7 +67,8 @@ const onInput = (row, field, event) => {
 
 <template>
   <div class="overflow-x-auto">
-    <div class="flex min-w-[520px] flex-col gap-2.5">
+    <!-- 좁은 화면은 가로로 넘긴다. 브라우저의 날짜·시각 칸("오후 01:00"과 단추)이 잘리지 않는 폭 -->
+    <div class="flex min-w-[680px] flex-col gap-2.5">
       <div
         aria-hidden="true"
         class="text-[13px] font-semibold text-text-muted"
@@ -81,9 +93,10 @@ const onInput = (row, field, event) => {
             :id="inputId(row, column.field)"
             :key="column.field"
             :value="row[column.field]"
-            type="text"
+            :type="column.type"
             :inputmode="column.inputmode"
-            :placeholder="column.placeholder || undefined"
+            :min="rangeOf(column.field, 'min')"
+            :max="rangeOf(column.field, 'max')"
             :aria-label="`${index + 1}번 시간대 ${ARIA_LABEL[column.field]}`"
             :aria-invalid="isInvalid(row, column.field) ? 'true' : undefined"
             :aria-describedby="errorOf(row) ? errorId(row) : undefined"

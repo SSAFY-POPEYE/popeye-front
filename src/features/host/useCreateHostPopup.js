@@ -44,6 +44,8 @@ export const useCreateHostPopup = () => {
   const uncertain = ref(false);
   /** 칸에 붙일 수 없는 실패 문구 */
   const failureMessage = ref('');
+  /** 등록에 성공해 관리 상세로 옮기는 중이다. 등록 화면은 이때 나가기를 묻지 않는다 (06 F-82) */
+  const created = ref(false);
 
   // 이번 입력의 키. 입력을 고치면 discardKey로 버린다
   const pending = { key: null, controller: null };
@@ -108,6 +110,7 @@ export const useCreateHostPopup = () => {
       }
       pending.key = null;
       refreshLists();
+      created.value = true;
       // 등록 화면으로 돌아오지 않게 replace (02 FN-13 "등록에 성공하면 팝업 관리 상세로")
       await router.replace({ name: 'host-popup-detail', params: { popupId } });
       return null;
@@ -139,6 +142,7 @@ export const useCreateHostPopup = () => {
     busy: readonly(busy),
     uncertain: readonly(uncertain),
     failureMessage: readonly(failureMessage),
+    created: readonly(created),
     notice,
     submit,
     discardKey,

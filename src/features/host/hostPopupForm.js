@@ -1,6 +1,9 @@
+import { kstDate } from '@/shared/time/kst.js';
+
 // 팝업 등록의 입력 검사와 보낼 본문 (docs/02-screens.md FN-13, docs/03-api.md API-15).
 // 화면에서 먼저 검사하고(회원가입 F-15와 같이), 서버의 fieldErrors도 같은 칸 아래에 보여준다.
 // 최종 판단은 서버가 한다. 입력 상한은 검사하지 않는다 (06-open-questions C-11).
+// 운영 시작일의 하한(오늘)만 화면에서 임시로 검사한다. 서버는 지난 날짜도 받는다 (06 F-80, T-10).
 // 시각은 모두 한국 시간이다. 날짜와 시각을 합쳐 +09:00이 붙은 시각으로 보낸다.
 
 const DATE_PATTERN = /^(\d{4})[.-](\d{1,2})[.-](\d{1,2})$/;
@@ -9,14 +12,16 @@ const DATE_TIME_PATTERN = /^(\S+)\s+(\S+)$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 const KST_SUFFIX = ':00+09:00';
 
-// 문구. 시안 HostNewError에 있는 것과, 없어서 같은 말투로 새로 쓴 것 (06-open-questions F-60)
+// 문구. 시안 HostNewError에 있는 것과, 없어서 같은 말투로 새로 쓴 것 (06-open-questions F-60).
+// 날짜·시각은 브라우저 기본 입력이라 다 채우지 않으면 값이 비어 있다. 그래서 "입력해 주세요"다 (F-83)
 const MESSAGE = Object.freeze({
   name: '이름을 입력해 주세요',
   location: '장소를 입력해 주세요',
   description: '소개를 입력해 주세요',
-  dateFormat: 'YYYY.MM.DD 형식으로 입력해 주세요',
-  dateTimeFormat: 'YYYY.MM.DD HH:MM 형식으로 입력해 주세요',
-  timeFormat: 'HH:MM 형식으로 입력해 주세요',
+  dateFormat: '날짜를 입력해 주세요',
+  dateTimeFormat: '날짜와 시각을 입력해 주세요',
+  startPast: '오늘 이후의 날짜를 입력해 주세요',
+  timeFormat: '시각을 입력해 주세요',
   endDate: '종료일은 시작일과 같거나 늦어야 해요',
   opensPast: '지금보다 늦은 시각을 입력해 주세요',
   companions: '0 이상의 숫자로 입력해 주세요',
@@ -43,8 +48,8 @@ export const TIME_SLOT_FIELDS = Object.freeze(['date', 'startTime', 'endTime', '
 /**
  * @typedef {Object} TimeSlotRow 화면에 입력한 그대로의 시간대 한 줄
  * @property {number} id 화면에서만 쓰는 행 번호. 지워도 다른 행의 값이 섞이지 않게
- * @property {string} date 2026.12.26
- * @property {string} startTime 11:00
+ * @property {string} date 2026-12-26 (type="date"의 값)
+ * @property {string} startTime 11:00 (type="time"의 값)
  * @property {string} endTime 12:30
  * @property {string} capacity
  */
@@ -112,7 +117,7 @@ export const toKstTime = (date, time) => `${date}T${time}${KST_SUFFIX}`;
 
 /**
  * 예약 오픈 시각 입력을 한국 시간 시각으로 바꾼다. 모양이 다르면 null.
- * @param {string} text 2026.12.19 12:00
+ * @param {string} text 2026-12-19 12:00 (DateTimeField의 값. 2026.12.19 12:00도 받는다)
  * @returns {string|null}
  */
 export const parseDateTime = (text) => {
@@ -197,7 +202,8 @@ const rowErrors = (rows, period) => Object.fromEntries(rows.flatMap((row, index)
 /**
  * 틀린 칸과 문구를 돌려준다. 모두 맞으면 fields와 rows가 빈 객체다.
  * @param {Object} form 화면에 입력한 그대로의 값 (timeSlots는 TimeSlotRow[])
- * @param {number} serverNowMs serverClock.now(). 예약 오픈 시각은 지금보다 늦어야 한다
+ * @param {number} serverNowMs serverClock.now(). 운영 시작일은 오늘(한국 날짜)이거나 그 뒤여야 하고,
+ *   예약 오픈 시각은 지금보다 늦어야 한다
  * @returns {FormErrors}
  */
 export const validateHostPopup = (form, serverNowMs) => {
@@ -208,7 +214,11 @@ export const validateHostPopup = (form, serverNowMs) => {
 
   const start = parseDate(form.operationStartDate);
   const end = parseDate(form.operationEndDate);
-  if (!start) fields.operationStartDate = MESSAGE.dateFormat;
+  if (!start) {
+    fields.operationStartDate = MESSAGE.dateFormat;
+  } else if (start < kstDate(serverNowMs)) {
+    fields.operationStartDate = MESSAGE.startPast;
+  }
   if (!end) fields.operationEndDate = MESSAGE.dateFormat;
   if (start && end && end < start) fields.operationEndDate = MESSAGE.endDate;
   const period = start && end && end >= start ? { start, end } : null;
@@ -232,6 +242,19 @@ export const validateHostPopup = (form, serverNowMs) => {
   }
 
   return { fields, rows: rowErrors(rows, period) };
+};
+
+const filled = (text) => text.trim() !== '';
+
+/**
+ * 작성 중인가. 위쪽 칸이나 시간대 행의 칸에 공백이 아닌 글자가 하나라도 있으면 true.
+ * 빈 시간대 행을 더하거나 지운 것만으로는 false다. 나가기 확인 창을 띄울지 정한다 (06 F-82, T-12).
+ * @param {Object} form 화면에 입력한 그대로의 값 (timeSlots는 TimeSlotRow[])
+ * @returns {boolean}
+ */
+export const hasInput = (form) => {
+  return HOST_POPUP_FIELDS.some((field) => filled(form[field]))
+    || form.timeSlots.some((row) => TIME_SLOT_FIELDS.some((field) => filled(row[field])));
 };
 
 /**

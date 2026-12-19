@@ -1,10 +1,10 @@
 <script setup>
 import BaseButton from '@/shared/ui/BaseButton.vue';
-import NoticeBand from '@/shared/ui/NoticeBand.vue';
 
 // 예약 요약 카드 (FN-08, 시안 Reserve, ReserveLastMinute, ReserveSubmitting).
 // 인원은 고르지 않고 팝업에 정해진 최대 동반 인원을 안내한다 (B-5).
 // 예약하기를 누르는 순간 부모가 busy를 켠다 (CLAUDE.md 규칙 2).
+// 예약 진행 안내와 실패 문구는 이 카드에 끼우지 않고 부모가 화면 아래에 띄운다. 버튼이 밀리지 않게 (F-81).
 defineProps({
   /** 팝업 이름 (API-04). 받지 못했으면 빈 글자 */
   name: {
@@ -35,16 +35,6 @@ defineProps({
   disabled: {
     type: Boolean,
     default: false,
-  },
-  /** 다시 보내거나 결과를 확인하는 중의 안내 ({ tone, title, description }) */
-  notice: {
-    type: Object,
-    default: null,
-  },
-  /** 다시 보내지 않는 실패의 문구 */
-  message: {
-    type: String,
-    default: '',
   },
 });
 
@@ -95,18 +85,6 @@ const emit = defineEmits(['reserve']);
         </dd>
       </div>
     </dl>
-
-    <NoticeBand
-      v-if="notice"
-      :tone="notice.tone"
-      :title="notice.title"
-      :description="notice.description"
-    />
-    <NoticeBand
-      v-else-if="message"
-      tone="error"
-      :title="message"
-    />
 
     <BaseButton
       block

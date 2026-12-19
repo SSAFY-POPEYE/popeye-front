@@ -69,7 +69,7 @@ const infoRows = computed(() => {
     {
       icon: 'calendar',
       label: '운영 기간',
-      value: formatPeriod(operationStartDate, operationEndDate),
+      value: formatPeriod(operationStartDate, operationEndDate, serverNow.value),
     },
     { icon: 'clock', label: '예약 오픈', value: formatDateTime(bookingOpensAt) },
     { icon: 'users', label: '최대 동반 인원', value: `${companions.value}명` },

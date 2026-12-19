@@ -30,10 +30,17 @@ const kstParts = (ms) => {
 const dateParts = (dateText) => {
   const [year, month, day] = dateText.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return { month, day, weekday: WEEKDAYS[date.getUTCDay()] };
+  return {
+    year,
+    month,
+    day,
+    weekday: WEEKDAYS[date.getUTCDay()],
+  };
 };
 
 const monthDay = ({ month, day, weekday }) => `${month}.${day}(${weekday})`;
+
+const yearMonthDay = (parts) => `${parts.year}.${monthDay(parts)}`;
 
 /**
  * 서버 시각의 한국 날짜.
@@ -58,13 +65,21 @@ export const kstDateOf = (isoTime) => kstDate(Date.parse(isoTime));
 export const formatMonthDay = (dateText) => monthDay(dateParts(dateText));
 
 /**
- * 운영 기간.
+ * 운영 기간. 시작일과 종료일이 모두 올해(서버 시각의 한국 연도)면 연도를 빼고,
+ * 하나라도 올해가 아니면 양쪽에 연도를 붙인다 (test-feedback T-10, 06-open-questions F-80).
  * @param {string} startDate 2026-12-20
  * @param {string} endDate 2026-12-23
- * @returns {string} 12.20(일) – 12.23(수)
+ * @param {number} serverNowMs serverClock.now()
+ * @returns {string} 12.20(일) – 12.23(수), 2026.12.28(월) – 2027.1.3(일)
  */
-export const formatPeriod = (startDate, endDate) => {
-  return `${formatMonthDay(startDate)} – ${formatMonthDay(endDate)}`;
+export const formatPeriod = (startDate, endDate, serverNowMs) => {
+  const thisYear = kstParts(serverNowMs).year;
+  const start = dateParts(startDate);
+  const end = dateParts(endDate);
+  if (start.year === thisYear && end.year === thisYear) {
+    return `${monthDay(start)} – ${monthDay(end)}`;
+  }
+  return `${yearMonthDay(start)} – ${yearMonthDay(end)}`;
 };
 
 /**

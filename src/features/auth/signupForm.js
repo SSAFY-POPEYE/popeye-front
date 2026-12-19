@@ -40,7 +40,7 @@ export const SIGNUP_FIELDS = Object.freeze([
  * @property {string} email
  * @property {string} password
  * @property {string} name
- * @property {string} birthDate 2001.01.01 또는 2001-01-01
+ * @property {string} birthDate 2001-01-01 (type="date"의 값. 2001.01.01도 받는다)
  * @property {string} gender GENDER_OPTIONS의 value. 고르지 않았으면 ''
  * @property {string} phone
  */
@@ -80,7 +80,7 @@ const RULES = {
   name: ({ name }) => (name.trim() ? '' : '이름을 입력해 주세요'),
   birthDate: ({ birthDate }, today) => {
     const value = parseBirthDate(birthDate);
-    if (!value) return 'YYYY.MM.DD 형식으로 입력해 주세요';
+    if (!value) return '생년월일을 입력해 주세요';
     if (value >= today) return '오늘보다 이전 날짜를 입력해 주세요';
     return '';
   },
