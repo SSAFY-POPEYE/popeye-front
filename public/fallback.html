@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>POP-EYE</title>
+    <!--
+      화면 파일을 받지 못했을 때의 안내 페이지 (FN-11, docs/06-open-questions.md E-3, F-55).
+      외부 파일 없이 한 장으로 둔다. 색은 src/app/styles.css의 토큰 값, 모양은 Crash 카드(CrashNotice.vue)다.
+      "새로고침해 주세요"라고 쓰지 않는다. 자동으로 다시 시도하지 않는다.
+    -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #16181d;
+        font-family: Inter, 'Noto Sans KR', system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 64px;
+        padding: 8px 32px;
+        border-bottom: 1px solid #e4e7ec;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 40px 24px 72px;
+      }
+
+      section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 72px 24px;
+        border: 1px solid #e4e7ec;
+        border-radius: 16px;
+        text-align: center;
+      }
+
+      .icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #f1f3f6;
+        color: #3d434e;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+      }
+
+      p {
+        max-width: 420px;
+        margin: 0;
+        color: #3d434e;
+        font-size: 15px;
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 52px;
+        margin-top: 8px;
+        padding: 0 24px;
+        border: 1px solid #3182f6;
+        border-radius: 10px;
+        background: #3182f6;
+        color: #ffffff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:focus-visible {
+        outline: 2px solid #1b64da;
+        outline-offset: 2px;
+      }
+
+      button:disabled {
+        border-color: #e9ecf1;
+        background: #e9ecf1;
+        color: #16181d;
+        cursor: progress;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="11" fill="#16181d" />
+        <circle cx="15.5" cy="9.5" r="4" fill="#ffffff" />
+      </svg>
+      <span>POP-EYE</span>
+    </header>
+    <main>
+      <section role="alert">
+        <span class="icon">
+          <svg
+            aria-hidden="true"
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />
+          </svg>
+        </span>
+        <h1>화면을 불러오지 못했어요</h1>
+        <p>번호와 예약은 그대로예요. 잠시 뒤 다시 불러와 주세요.</p>
+        <button id="reload" type="button">다시 불러오기</button>
+      </section>
+    </main>
+    <script>
+      // 감시 스크립트(index.html)가 보낸 경우에는 보던 경로로, CloudFront가 원래 주소에서 이 페이지를
+      // 보여준 경우에는 그 주소를 다시 연다. 앱 안의 경로만 따른다 (06-open-questions F-21).
+      const FROM_KEY = 'popeye.fallbackFrom';
+      const FALLBACK_PATH = '/fallback.html';
+
+      const isAppPath = (path) => typeof path === 'string'
+        && path.startsWith('/')
+        && !path.startsWith('//')
+        && !path.startsWith('/\\')
+        && !path.startsWith(FALLBACK_PATH);
+
+      const readFrom = () => {
+        try {
+          return sessionStorage.getItem(FROM_KEY);
+        } catch {
+          return null;
+        }
+      };
+
+      const reloadButton = document.getElementById('reload');
+      reloadButton.addEventListener('click', () => {
+        // 누르는 순간 잠근다
+        reloadButton.disabled = true;
+        if (window.location.pathname !== FALLBACK_PATH) {
+          window.location.reload();
+          return;
+        }
+        const from = readFrom();
+        window.location.replace(isAppPath(from) ? from : '/');
+      });
+
+      // 뒤로 가기로 이 페이지에 돌아오면(bfcache) 잠근 버튼을 다시 연다
+      window.addEventListener('pageshow', () => {
+        reloadButton.disabled = false;
+      });
+    </script>
+  </body>
+</html>

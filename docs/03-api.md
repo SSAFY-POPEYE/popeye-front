@@ -151,7 +151,7 @@ FN-14, FN-15(관리자, AI 운영 리포트)의 API는 이 18개에 없다. 아�
 | 본문 | 타입 | 설명 |
 | --- | --- | --- |
 | `email` | string | 이메일 형식. 서버가 앞뒤 공백을 지우고 대소문자를 정규화한 뒤 중복을 확인 |
-| `password` | string | 8자 이상, 128자 이하 (제안) |
+| `password` | string | 8자(코드 포인트) 이상, UTF-8 72바이트 이하. 한글(자모 포함), 공백(탭·NBSP·전각 공백 포함), 제어·서식 문자(ZWJ 조합 이모지 포함)는 쓸 수 없음. 12-15 백엔드 규칙에 맞춤 (서산 결정) |
 | `name` | string | 공백만으로 채울 수 없음 |
 | `birthDate` | string (date) | 오늘보다 이전 날짜 |
 | `gender` | string | `FEMALE`, `MALE`, `UNDISCLOSED` |
