@@ -107,7 +107,7 @@ const NAV_LINK_CLASS = [
         >
           마이페이지
         </RouterLink>
-        <span class="ml-2 text-[15px] text-text-sub">{{ member?.name }} 님</span>
+        <span class="ml-2 text-[15px] font-medium text-text">{{ member?.name }} 님</span>
         <button
           type="button"
           class="cursor-pointer"
