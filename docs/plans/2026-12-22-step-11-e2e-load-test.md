@@ -1,7 +1,7 @@
 # step-11 전체 경로(E2E) 부하 테스트 계획
 
 - 작성일: 2026-12-22
-- 상태: 검토 중 (서산이 질문하는 중. 구현은 시작하지 않았다)
+- 상태: 보류. 1차로 교육장 PC 8대 시험(`2026-12-22-step-11-pc-load-test.md`)을 먼저 하고, 통과하면 다시 검토한다
 - 브랜치: `feat-loadtest` (`origin/dev`에서 분기. 저장소 루트는 `feat-deploy-review`라서 `.claude/worktrees/loadtest`에 따로 만든다)
 - 관련 문서: `docs/07-plan.md` 5절, `docs/04-resilience.md` 1·3·6·8절, `docs/03-api.md` API-05~13, `docs/01-overview.md` 8절, 백엔드 `load-tests/README.md`·`docs/decisions.md`
 
@@ -210,3 +210,8 @@ k6 `per-vu-iterations` (VU마다 1회 반복, 반복 하나가 사용자 한 명
 
 ## 변경 기록
 
+- 2026-12-22: EC2 7대의 비용이 부담스러워 1차를 교육장 PC 8대, 4만 명으로 바꿨다 (서산 결정). 사용자 흐름은 `loadtest/scenarios/journey.js`로 먼저 만들었다.
+- 다시 검토할 때 반영할 것
+  - 발생기 사양: i7-11700 PC에서 HTTPS 5,000명을 재니 1명당 0.46MB였다. 2절은 1명당 최대 4MB로 잡아 128GB급 7대가 나왔다. 더 작거나 적은 대수로 될 수 있다.
+  - 비용: 백엔드 배포 안내는 `/api/*`도 CloudFront를 거친다. 20만 명이 10분 동안 폴링하면 약 6,000만 건, 한국 요금(1만 건당 $0.012)으로 약 $60~72다.
+  - 순번: 1절의 `순번 ÷ 200,000`을 PC별로 이어서 나누면 한 대의 요청이 1~2초에 몰린다. `journey.js`는 번갈아 배정한다.
