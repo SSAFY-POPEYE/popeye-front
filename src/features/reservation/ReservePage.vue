@@ -2,6 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { formatVisit } from '@/shared/time/kst.js';
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import BookingSteps from '@/shared/ui/BookingSteps.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
 import { useLeaveQuestion, usePopupHeader } from '@/shared/ui/headerContext.js';
@@ -116,29 +124,32 @@ const floatingNotices = computed(() => [
     class="flex flex-col gap-7"
     :inert="expired || undefined"
   >
+    <BookingSteps
+      v-if="phase === 'choosing'"
+      :step="3"
+    />
+
     <ReserveCountdown
       v-if="phase === 'choosing'"
       :remaining-ms="remainingMs"
       :total-ms="totalMs"
     />
 
-    <section
-      v-if="phase === 'sold-out'"
-      class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-card border
-        border-border bg-surface px-7 py-6"
-    >
-      <div class="flex min-w-0 flex-col gap-1">
-        <h2 class="text-2xl leading-[1.3] font-bold tracking-[-0.02em]">
-          매진됐어요
-        </h2>
-        <p class="text-[15px] text-text-sub">
+    <Card v-if="phase === 'sold-out'">
+      <CardHeader class="items-center">
+        <CardTitle class="text-2xl font-bold tracking-tight">
+          <h2>매진됐어요</h2>
+        </CardTitle>
+        <CardDescription class="text-[15px]">
           모든 시간대가 마감돼 예약할 수 없어요.
-        </p>
-      </div>
-      <ButtonLink :to="{ name: 'popup-list' }">
-        팝업 목록으로
-      </ButtonLink>
-    </section>
+        </CardDescription>
+        <CardAction class="self-center max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3">
+          <ButtonLink :to="{ name: 'popup-list' }">
+            팝업 목록으로
+          </ButtonLink>
+        </CardAction>
+      </CardHeader>
+    </Card>
 
     <div
       v-if="showsSlots"
@@ -147,7 +158,7 @@ const floatingNotices = computed(() => [
       <div class="flex min-w-0 flex-[999_1_520px] flex-col gap-5">
         <h1
           v-if="phase === 'choosing' || timeSlots.length > 0"
-          class="text-[26px] leading-[1.3] font-bold tracking-[-0.02em]"
+          class="text-2xl leading-tight font-bold tracking-tight"
         >
           {{ soldOut ? '방문 시간대' : '방문 시간대를 골라 주세요' }}
         </h1>

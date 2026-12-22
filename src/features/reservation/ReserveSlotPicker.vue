@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { LOW_SEATS } from '@/shared/config.js';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/shadcn/toggle-group/index.js';
 import { formatDateButton, formatTimeRange, kstDateOf } from '@/shared/time/kst.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 
@@ -56,95 +57,85 @@ const shownSlots = computed(() => (slotsByDate.value[selectedDate.value] ?? []).
   low: timeSlot.remainingCapacity <= LOW_SEATS,
 })));
 
+// 고른 것을 다시 누르면 ToggleGroup이 빈 값을 준다. 고른 날짜와 시간대를 지우지 않는다
 const selectDate = (date) => {
-  selectedDate.value = date;
+  if (date) selectedDate.value = date;
 };
 
-const select = (timeSlot) => {
-  if (props.locked || timeSlot.closed) return;
-  emit('select', timeSlot.slotId);
+const select = (slotId) => {
+  const timeSlot = shownSlots.value.find((item) => item.slotId === slotId);
+  if (!timeSlot || props.locked || timeSlot.closed) return;
+  emit('select', slotId);
 };
 
-const FOCUS_CLASS = 'focus-visible:outline-2 focus-visible:outline-offset-2 '
-  + 'focus-visible:outline-primary-text';
-
-const DATE_CLASS = {
-  selected: 'border-text bg-text text-white',
-  idle: 'border-border bg-surface text-text',
-};
-
-const SLOT_CLASS = {
-  closed: 'cursor-not-allowed border border-border bg-surface-sub text-text-muted',
-  // 테두리가 2px라 안쪽 여백을 1px씩 줄여 크기를 맞춘다 (시안 ReserveLastMinute)
-  selected: 'border-2 border-primary bg-primary-soft px-[15px] py-[13px] text-text',
-  idle: 'border border-border-strong bg-surface text-text',
-};
-
-const slotClass = (timeSlot) => {
-  if (timeSlot.closed) return SLOT_CLASS.closed;
-  if (timeSlot.selected) return SLOT_CLASS.selected;
-  return [SLOT_CLASS.idle, props.locked ? '' : 'cursor-pointer'];
-};
+const ON_CLASS = 'data-[state=on]:border-primary data-[state=on]:bg-info-soft';
 </script>
 
 <template>
   <div class="flex flex-col gap-5">
-    <div
-      role="group"
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      :spacing="2"
+      :model-value="selectedDate"
       aria-label="방문 날짜"
-      class="flex flex-wrap gap-2 nums"
+      class="w-full flex-wrap nums"
+      @update:model-value="selectDate"
     >
-      <button
+      <ToggleGroupItem
         v-for="date in dates"
         :key="date"
-        type="button"
-        :aria-pressed="date === selectedDate"
-        class="flex h-[60px] w-[84px] cursor-pointer flex-col items-center justify-center gap-0.5
-          rounded-item border"
-        :class="[date === selectedDate ? DATE_CLASS.selected : DATE_CLASS.idle, FOCUS_CLASS]"
-        @click="selectDate(date)"
+        :value="date"
+        class="h-15 w-21 flex-col gap-0.5 data-[state=on]:text-link"
+        :class="ON_CLASS"
       >
         <span class="text-base font-bold">{{ formatDateButton(date).label }}</span>
         <span class="text-[13px]">{{ formatDateButton(date).weekday }}</span>
-      </button>
-    </div>
+      </ToggleGroupItem>
+    </ToggleGroup>
 
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] gap-3 nums">
-      <button
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      :spacing="3"
+      :model-value="selectedSlotId"
+      aria-label="방문 시간대"
+      class="grid w-full grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] nums"
+      @update:model-value="select"
+    >
+      <ToggleGroupItem
         v-for="timeSlot in shownSlots"
         :key="timeSlot.slotId"
-        type="button"
+        :value="timeSlot.slotId"
         :disabled="timeSlot.closed || locked"
-        :aria-pressed="timeSlot.selected"
-        class="flex min-h-[76px] flex-col items-start gap-1 rounded-item px-4 py-3.5 text-left"
-        :class="[slotClass(timeSlot), FOCUS_CLASS]"
-        @click="select(timeSlot)"
+        class="h-auto min-h-19 flex-col items-start justify-center gap-1 px-4 py-3 text-left"
+        :class="[ON_CLASS, {
+          'bg-muted text-muted-foreground shadow-none disabled:opacity-100': timeSlot.closed,
+          'disabled:opacity-100': timeSlot.selected,
+        }]"
       >
         <span class="flex w-full items-center justify-between gap-2 text-[17px] font-bold">
           <span :class="{ 'line-through': timeSlot.closed }">{{ timeSlot.time }}</span>
-          <span
+          <AppIcon
             v-if="timeSlot.selected && !timeSlot.closed"
-            class="flex text-primary"
-          >
-            <AppIcon
-              name="check"
-              :size="18"
-            />
-          </span>
+            name="check"
+            :size="18"
+            class="text-primary"
+          />
         </span>
         <span
           v-if="timeSlot.closed"
-          class="text-sm font-semibold text-text-muted"
+          class="text-sm font-semibold"
         >마감</span>
         <span
           v-else
           class="text-sm font-medium"
-          :class="timeSlot.low ? 'text-danger-text' : 'text-text-sub'"
+          :class="timeSlot.low ? 'text-destructive' : 'text-muted-foreground'"
         >남은 자리 {{ timeSlot.remainingCapacity }}</span>
-      </button>
-    </div>
+      </ToggleGroupItem>
+    </ToggleGroup>
 
-    <p class="text-sm text-text-muted">
+    <p class="text-sm text-muted-foreground">
       남은 자리는 예약 버튼을 누른 순간 줄어요. 고르는 동안에는 자리를 잡아 두지 않아요.
     </p>
   </div>

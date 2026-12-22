@@ -1,4 +1,13 @@
 <script setup>
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import { Separator } from '@/shared/shadcn/separator/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 
 // 예약 요약 카드 (FN-08, 시안 Reserve, ReserveLastMinute, ReserveSubmitting).
@@ -42,58 +51,60 @@ const emit = defineEmits(['reserve']);
 </script>
 
 <template>
-  <aside class="flex flex-col gap-[18px] rounded-card border border-border bg-surface p-7">
-    <div
-      v-if="name || location"
-      class="flex flex-col gap-1"
-    >
-      <h2
+  <Card
+    role="complementary"
+    class="gap-5"
+  >
+    <CardHeader v-if="name || location">
+      <CardTitle
         v-if="name"
-        class="text-xl leading-[1.35] font-bold tracking-[-0.01em]"
+        class="text-lg font-semibold"
       >
-        {{ name }}
-      </h2>
-      <p
-        v-if="location"
-        class="text-sm text-text-sub"
-      >
+        <h2>{{ name }}</h2>
+      </CardTitle>
+      <CardDescription v-if="location">
         {{ location }}
-      </p>
-    </div>
+      </CardDescription>
+    </CardHeader>
 
-    <dl class="flex flex-col gap-3.5 border-y border-border py-[18px]">
-      <div class="flex flex-col gap-0.5">
-        <dt class="text-[13px] text-text-muted">
-          방문 시간대
-        </dt>
-        <dd
-          class="text-[17px] font-bold nums"
-          :class="visitText ? 'text-text' : 'text-text-muted'"
+    <CardContent class="flex flex-col gap-5">
+      <Separator />
+      <dl class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <dt class="text-[13px] text-muted-foreground">
+            방문 시간대
+          </dt>
+          <dd
+            class="text-[17px] font-bold nums"
+            :class="{ 'text-muted-foreground': !visitText }"
+          >
+            {{ visitText || '시간대를 골라 주세요' }}
+          </dd>
+        </div>
+        <div
+          v-if="maxCompanions !== null"
+          class="flex flex-col gap-1"
         >
-          {{ visitText || '시간대를 골라 주세요' }}
-        </dd>
-      </div>
-      <div
-        v-if="maxCompanions !== null"
-        class="flex flex-col gap-0.5"
-      >
-        <dt class="text-[13px] text-text-muted">
-          동반 인원
-        </dt>
-        <dd class="text-[15px]">
-          최대 {{ maxCompanions }}명까지 함께 올 수 있어요. 인원은 따로 고르지 않아요.
-        </dd>
-      </div>
-    </dl>
+          <dt class="text-[13px] text-muted-foreground">
+            동반 인원
+          </dt>
+          <dd class="text-[15px]">
+            최대 {{ maxCompanions }}명까지 함께 올 수 있어요. 인원은 따로 고르지 않아요.
+          </dd>
+        </div>
+      </dl>
+    </CardContent>
 
-    <BaseButton
-      block
-      :busy="busy"
-      busy-text="예약하고 있어요"
-      :disabled="disabled"
-      @click="emit('reserve')"
-    >
-      예약하기
-    </BaseButton>
-  </aside>
+    <CardFooter>
+      <BaseButton
+        block
+        :busy="busy"
+        busy-text="예약하고 있어요"
+        :disabled="disabled"
+        @click="emit('reserve')"
+      >
+        예약하기
+      </BaseButton>
+    </CardFooter>
+  </Card>
 </template>
