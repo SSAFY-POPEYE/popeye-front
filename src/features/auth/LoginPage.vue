@@ -11,6 +11,14 @@ import { ERROR_ACTION, UNKNOWN_ERROR_MESSAGE, resolveError } from '@/shared/api/
 import { isRetryableFor, retryUntilDone } from '@/shared/api/retryPolicy.js';
 import { useAuthStore } from '@/shared/auth/authStore.js';
 import { safeRedirect } from '@/shared/auth/redirect.js';
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import { FieldGroup } from '@/shared/shadcn/field/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
@@ -150,62 +158,68 @@ const submit = async () => {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[480px]">
-    <form
-      class="flex flex-col gap-6 rounded-card border border-border bg-surface p-9"
-      novalidate
-      @submit.prevent="submit"
-    >
-      <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
-        로그인
-      </h1>
-      <NoticeBand
-        v-if="topNotice"
-        :tone="topNotice.tone"
-        :title="topNotice.title"
-        :description="topNotice.description"
-      />
-      <div class="flex flex-col gap-[18px]">
-        <TextField
-          id="login-email"
-          v-model="form.email"
-          label="이메일"
-          type="email"
-          placeholder="name@example.com"
-          autocomplete="email"
-          :error="fieldErrors.email"
+  <form
+    class="mx-auto w-full max-w-md"
+    novalidate
+    @submit.prevent="submit"
+  >
+    <Card class="py-8">
+      <CardHeader class="px-8">
+        <CardTitle>
+          <h1 class="page-title">
+            로그인
+          </h1>
+        </CardTitle>
+      </CardHeader>
+      <CardContent class="flex flex-col gap-6 px-8">
+        <NoticeBand
+          v-if="topNotice"
+          :tone="topNotice.tone"
+          :title="topNotice.title"
+          :description="topNotice.description"
         />
-        <TextField
-          id="login-password"
-          v-model="form.password"
-          label="비밀번호"
-          type="password"
-          autocomplete="current-password"
-          :error="fieldErrors.password"
+        <FieldGroup class="gap-5">
+          <TextField
+            id="login-email"
+            v-model="form.email"
+            label="이메일"
+            type="email"
+            placeholder="name@example.com"
+            autocomplete="email"
+            :error="fieldErrors.email"
+          />
+          <TextField
+            id="login-password"
+            v-model="form.password"
+            label="비밀번호"
+            type="password"
+            autocomplete="current-password"
+            :error="fieldErrors.password"
+          />
+        </FieldGroup>
+        <NoticeBand
+          v-if="failureMessage"
+          tone="error"
+          :title="failureMessage"
         />
-      </div>
-      <NoticeBand
-        v-if="failureMessage"
-        tone="error"
-        :title="failureMessage"
-      />
-      <BaseButton
-        type="submit"
-        block
-        :busy="busy"
-        busy-text="로그인하고 있어요"
-      >
-        로그인
-      </BaseButton>
-      <p class="text-center text-[15px] text-text-sub">
+        <BaseButton
+          type="submit"
+          block
+          :busy="busy"
+          busy-text="로그인하고 있어요"
+        >
+          로그인
+        </BaseButton>
+      </CardContent>
+      <CardFooter class="justify-center gap-1.5 px-8 text-muted-foreground">
         아직 회원이 아닌가요?
         <RouterLink
           :to="signupLocation"
-          class="font-semibold text-primary-text hover:text-primary-text-hover"
+          class="font-semibold text-link underline-offset-4 hover:underline"
         >
           회원가입
         </RouterLink>
-      </p>
-    </form>
-  </div>
+      </CardFooter>
+    </Card>
+  </form>
 </template>

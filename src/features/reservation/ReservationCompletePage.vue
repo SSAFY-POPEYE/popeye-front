@@ -1,12 +1,21 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { formatVisit } from '@/shared/time/kst.js';
+import {
+  formatDateButton,
+  formatTimeRange,
+  formatVisit,
+  kstDateOf,
+} from '@/shared/time/kst.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
+import BookingSteps from '@/shared/ui/BookingSteps.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
+import InfoList from '@/shared/ui/InfoList.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
+import TicketShell from '@/shared/ui/TicketShell.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import { useReservation } from './reservationQueries.js';
@@ -46,6 +55,13 @@ const rows = computed(() => {
   ];
 });
 
+/** 표 왼쪽 조각에 크게 적을 방문 날짜와 시간대. 모르면 null */
+const visitStub = computed(() => {
+  const { startsAt, endsAt } = reservation.value?.timeSlot ?? {};
+  if (!startsAt || !endsAt) return null;
+  return { ...formatDateButton(kstDateOf(startsAt)), time: formatTimeRange(startsAt, endsAt) };
+});
+
 // 응답을 기다리는 동안 다시 눌러도 요청을 새로 보내지 않고 기다리던 요청을 쓴다
 const retry = () => {
   refetch({ cancelRefetch: false });
@@ -53,39 +69,45 @@ const retry = () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-[600px] flex-col gap-7 pt-4">
-    <section
-      v-if="reservation"
-      class="flex flex-col gap-7 rounded-card border border-border bg-surface p-10"
-    >
-      <span class="flex size-14 items-center justify-center rounded-full bg-primary text-white">
-        <AppIcon
-          name="check"
-          :size="28"
-        />
-      </span>
-      <div class="flex flex-col gap-2">
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+  <div class="mx-auto flex w-full max-w-[760px] flex-col gap-8">
+    <template v-if="reservation">
+      <BookingSteps :step="5" />
+      <div class="flex flex-col items-center gap-3 text-center">
+        <span
+          class="flex size-14 items-center justify-center rounded-full bg-primary
+            text-primary-foreground"
+        >
+          <AppIcon
+            name="check"
+            :size="30"
+          />
+        </span>
+        <h1 class="page-title">
           예약이 완료됐어요
         </h1>
-        <p class="text-text-sub">
+        <p class="text-[17px]">
           예약 정보는 마이페이지에서 다시 볼 수 있어요.
         </p>
       </div>
-      <dl class="border-b border-border nums">
-        <div
-          v-for="row in rows"
-          :key="row.label"
-          class="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-border py-3.5"
-        >
-          <dt class="text-[15px] text-text-muted">
-            {{ row.label }}
-          </dt>
-          <dd class="text-right text-[15px] font-semibold">
-            {{ row.value }}
-          </dd>
+      <TicketShell
+        wide
+      >
+        <template #stub>
+          <template v-if="visitStub">
+            <span class="text-[34px] leading-none font-extrabold tracking-tighter sm:text-[56px]">
+              {{ visitStub.label }}
+            </span>
+            <span class="text-[15px] font-semibold sm:text-lg">{{ visitStub.weekday }}</span>
+            <span class="text-[15px] font-semibold sm:text-lg">{{ visitStub.time }}</span>
+          </template>
+        </template>
+        <div class="px-5 py-5 sm:px-8 sm:py-6">
+          <InfoList
+            :rows="rows"
+            stackable
+          />
         </div>
-      </dl>
+      </TicketShell>
       <div class="flex flex-wrap gap-2.5">
         <ButtonLink
           class="flex-[1_1_200px]"
@@ -101,7 +123,7 @@ const retry = () => {
           팝업 목록
         </ButtonLink>
       </div>
-    </section>
+    </template>
 
     <EmptyState
       v-else-if="notFound"
@@ -125,6 +147,11 @@ const retry = () => {
       description="완료된 예약은 그대로 있어요."
       :retrying="isFetching"
       @retry="retry"
+    />
+
+    <PageSkeleton
+      v-else
+      kind="rows"
     />
   </div>
 </template>

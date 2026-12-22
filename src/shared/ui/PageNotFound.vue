@@ -1,13 +1,19 @@
+<script setup>
+import ButtonLink from './ButtonLink.vue';
+import EmptyState from './EmptyState.vue';
+</script>
+
 <template>
-  <section class="py-12 text-center">
-    <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
-      찾을 수 없는 페이지예요
-    </h1>
-    <RouterLink
+  <EmptyState
+    icon="search"
+    :level="1"
+    title="찾을 수 없는 페이지예요"
+  >
+    <ButtonLink
       :to="{ name: 'popup-list' }"
-      class="mt-6 inline-flex min-h-11 items-center text-primary-text hover:text-primary-text-hover"
+      variant="secondary"
     >
       팝업 목록으로 이동
-    </RouterLink>
-  </section>
+    </ButtonLink>
+  </EmptyState>
 </template>

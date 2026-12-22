@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue';
+import { buttonVariants } from '@/shared/shadcn/button/index.js';
 import AppIcon from './AppIcon.vue';
 
-// 목록 페이지 이동 (시안 Main 아래). 페이지를 바꾸면 주소가 바뀌므로 링크로 만든다.
+// 목록 페이지 이동 (시안 Main 아래). 페이지를 바꾸면 주소가 바뀌므로 shadcn의 버튼 대신 링크로 만든다.
 // 번호는 지금 페이지 주변으로 VISIBLE_PAGES개까지 보여준다.
 const VISIBLE_PAGES = 5;
 
@@ -30,15 +31,17 @@ const pages = computed(() => {
   return [...Array(end - start + 1).keys()].map((offset) => start + offset);
 });
 
-const hasPrev = computed(() => props.page > 1);
-const hasNext = computed(() => props.page < props.totalPages);
+const steps = computed(() => ({
+  prev: { label: '이전 페이지', icon: 'chevron-left', page: props.page - 1 },
+  next: { label: '다음 페이지', icon: 'chevron-right', page: props.page + 1 },
+}));
 
-const SQUARE_CLASS = 'inline-flex size-11 items-center justify-center rounded-button border '
-  + 'text-[15px] font-semibold nums focus-visible:outline-2 focus-visible:outline-offset-2 '
-  + 'focus-visible:outline-primary-text';
-const IDLE_CLASS = 'border-border bg-surface text-text';
-const CURRENT_CLASS = 'border-text bg-text text-white';
-const DISABLED_CLASS = 'cursor-not-allowed border-border bg-surface text-border-strong';
+const linkClass = (active) => [
+  buttonVariants({ variant: active ? 'outline' : 'ghost', size: 'icon' }),
+  'size-11',
+];
+
+const exists = (number) => number >= 1 && number <= props.totalPages;
 </script>
 
 <template>
@@ -46,83 +49,47 @@ const DISABLED_CLASS = 'cursor-not-allowed border-border bg-surface text-border-
        custom으로 <a>를 직접 그려 지금 쪽에만 aria-current를 붙인다 -->
   <nav
     aria-label="페이지"
-    class="flex flex-wrap items-center justify-center gap-1.5"
+    class="flex flex-wrap items-center justify-center gap-1 nums"
   >
-    <RouterLink
-      v-if="hasPrev"
-      v-slot="{ href, navigate }"
-      :to="linkFor(page - 1)"
-      custom
+    <template
+      v-for="item in [steps.prev, ...pages, steps.next]"
+      :key="item.label ?? item"
     >
-      <a
-        :href="href"
-        aria-label="이전 페이지"
-        :class="[SQUARE_CLASS, IDLE_CLASS]"
-        @click="navigate"
+      <span
+        v-if="item.label && !exists(item.page)"
+        role="link"
+        aria-disabled="true"
+        :aria-label="item.label"
+        class="inline-flex size-11 items-center justify-center text-muted-foreground/50"
       >
         <AppIcon
-          name="chevron-left"
+          :name="item.icon"
           :size="18"
         />
-      </a>
-    </RouterLink>
-    <span
-      v-else
-      aria-label="이전 페이지"
-      aria-disabled="true"
-      :class="[SQUARE_CLASS, DISABLED_CLASS]"
-    >
-      <AppIcon
-        name="chevron-left"
-        :size="18"
-      />
-    </span>
-
-    <RouterLink
-      v-for="number in pages"
-      :key="number"
-      v-slot="{ href, navigate }"
-      :to="linkFor(number)"
-      custom
-    >
-      <a
-        :href="href"
-        :aria-current="number === page ? 'page' : undefined"
-        :class="[SQUARE_CLASS, number === page ? CURRENT_CLASS : IDLE_CLASS]"
-        @click="navigate"
+      </span>
+      <RouterLink
+        v-else
+        v-slot="{ href, navigate }"
+        :to="linkFor(item.page ?? item)"
+        custom
       >
-        {{ number }}
-      </a>
-    </RouterLink>
-
-    <RouterLink
-      v-if="hasNext"
-      v-slot="{ href, navigate }"
-      :to="linkFor(page + 1)"
-      custom
-    >
-      <a
-        :href="href"
-        aria-label="다음 페이지"
-        :class="[SQUARE_CLASS, IDLE_CLASS]"
-        @click="navigate"
-      >
-        <AppIcon
-          name="chevron-right"
-          :size="18"
-        />
-      </a>
-    </RouterLink>
-    <span
-      v-else
-      aria-label="다음 페이지"
-      aria-disabled="true"
-      :class="[SQUARE_CLASS, DISABLED_CLASS]"
-    >
-      <AppIcon
-        name="chevron-right"
-        :size="18"
-      />
-    </span>
+        <a
+          :href="href"
+          :aria-current="item === page ? 'page' : undefined"
+          :aria-label="item.label"
+          :class="linkClass(item === page)"
+          @click="navigate"
+        >
+          <AppIcon
+            v-if="item.icon"
+            :name="item.icon"
+            :size="18"
+          />
+          <template v-else>
+            {{ item }}
+          </template>
+        </a>
+      </RouterLink>
+    </template>
   </nav>
 </template>

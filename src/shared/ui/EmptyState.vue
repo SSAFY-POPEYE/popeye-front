@@ -1,4 +1,12 @@
 <script setup>
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/shadcn/empty/index.js';
 import AppIcon from './AppIcon.vue';
 
 // 보여줄 것이 없을 때의 안내 (시안 ListEmpty, NotFound). LoadFailed와 같은 틀이다.
@@ -17,34 +25,37 @@ defineProps({
     type: String,
     default: '',
   },
+  /** 제목의 단계. 화면 전체를 대신하면 1 */
+  level: {
+    type: Number,
+    default: 2,
+  },
 });
 </script>
 
 <template>
-  <section
-    class="flex flex-col items-center gap-3 rounded-card border border-border bg-surface px-6 py-18
-      text-center"
-  >
-    <span class="flex size-14 items-center justify-center rounded-full bg-track text-text-sub">
-      <AppIcon
-        :name="icon"
-        :size="26"
-      />
-    </span>
-    <h2 class="text-[22px] leading-[1.35] font-bold tracking-[-0.01em]">
-      {{ title }}
-    </h2>
-    <p
-      v-if="description"
-      class="max-w-[420px] text-[15px] text-text-sub"
-    >
-      {{ description }}
-    </p>
-    <div
+  <Empty class="border py-16">
+    <EmptyHeader class="max-w-md">
+      <EmptyMedia variant="icon">
+        <AppIcon
+          :name="icon"
+          :size="22"
+        />
+      </EmptyMedia>
+      <EmptyTitle class="text-xl font-semibold">
+        <component :is="`h${level}`">
+          {{ title }}
+        </component>
+      </EmptyTitle>
+      <EmptyDescription v-if="description">
+        {{ description }}
+      </EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent
       v-if="$slots.default"
-      class="mt-2 flex flex-wrap justify-center gap-2.5"
+      class="max-w-md flex-row flex-wrap justify-center"
     >
       <slot />
-    </div>
-  </section>
+    </EmptyContent>
+  </Empty>
 </template>

@@ -1,10 +1,10 @@
 import { request } from '@/shared/api/http.js';
 import { REQUEST_TYPE } from '@/shared/api/retryPolicy.js';
 
-// 관리자 리포트의 임시 API 계약 (docs/06-open-questions.md C-2, 10단계 계획).
-// 팀 명세에 관리자 리포트 API가 없어 프론트가 MSW로 임시 계약을 만들고 이 폴더에 가둔다.
-// 정식 계약이 정해지면 이 파일과 mocks만 고친다. 화면은 이 함수와 아래 모양만 안다.
-// ID는 정식 번호(API-19~)와 겹치지 않게 ADMIN-01~04로 둔다.
+// 관리자 리포트의 API (docs/06-open-questions.md C-2). 화면은 이 함수와 아래 모양만 안다.
+// 12-16에 프론트가 임시로 정한 계약이고, 12-22에 백엔드 main의 API-19~22와 같음을 실제 호출로 확인했다.
+// ID는 임시 계약의 것을 그대로 쓴다. ADMIN-01 = API-19(목록), ADMIN-02 = API-20(만들기),
+// ADMIN-03 = API-21(상세), ADMIN-04 = API-22(AI 해석 다시 받기).
 
 // ---------------------------------------------------------------------------
 // 응답 모양
