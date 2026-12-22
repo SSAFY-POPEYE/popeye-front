@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router';
 import { formatVisit } from '@/shared/time/kst.js';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
-import { usePopupHeader } from '@/shared/ui/headerContext.js';
+import { useLeaveQuestion, usePopupHeader } from '@/shared/ui/headerContext.js';
 import ReserveCountdown from './ReserveCountdown.vue';
 import ReserveExpiredDialog from './ReserveExpiredDialog.vue';
 import ReserveSlotPicker from './ReserveSlotPicker.vue';
@@ -41,6 +41,22 @@ const {
   justClosed,
   submit,
 } = useReserveSubmit(popupId, flow);
+
+/** 로고를 눌러 나갈 때 물을 내용. 고르는 중과 보내는 중이 다르다 */
+const LEAVE_WHILE_CHOOSING = Object.freeze({
+  description: '예약 시간은 계속 흘러요. 시간이 끝나면 다시 줄을 서야 해요.',
+  stayText: '계속 예약하기',
+});
+const LEAVE_WHILE_SENDING = Object.freeze({
+  description: '예약을 보내고 있어요. 결과는 마이페이지에서 확인할 수 있어요.',
+  stayText: '계속 기다리기',
+});
+
+// 확인 중, 매진, 만료면 묻지 않는다. 만료되면 확인 창이 닫히고 만료 창만 남는다
+useLeaveQuestion(() => {
+  if (sending.value) return LEAVE_WHILE_SENDING;
+  return phase.value === 'choosing' && !expired.value ? LEAVE_WHILE_CHOOSING : null;
+});
 
 const selectedSlotId = ref('');
 

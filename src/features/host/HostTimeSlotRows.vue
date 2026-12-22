@@ -1,6 +1,7 @@
 <script setup>
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
+import { openPicker } from '@/shared/ui/openPicker.js';
 
 // 팝업 등록의 방문 시간대 행 (docs/02-screens.md FN-13, 시안 HostNew·HostNewError).
 // 행마다 날짜, 시작 시각, 종료 시각, 정원(건)과 삭제 버튼. 틀린 칸은 빨갛게, 문구는 행 아래에 하나.
@@ -105,6 +106,7 @@ const onInput = (row, field, event) => {
               focus-visible:outline-primary-text"
             :class="isInvalid(row, column.field) ? 'border-danger-border' : 'border-border-strong'"
             @input="onInput(row, column.field, $event)"
+            @click="openPicker"
           >
           <button
             type="button"

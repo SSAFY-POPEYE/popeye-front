@@ -203,7 +203,7 @@ const submit = async () => {
       @submit.prevent="submit"
     >
       <div class="flex flex-col gap-1.5">
-        <h1 class="text-[28px] leading-[1.25] font-bold tracking-[-0.02em]">
+        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
           회원가입
         </h1>
         <p class="text-[15px] text-text-sub">

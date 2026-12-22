@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import FieldError from './FieldError.vue';
+import { openPicker } from './openPicker.js';
 
 // 날짜 칸 + 시각 칸 (test-feedback T-06, 06-open-questions F-83). 브라우저 기본 입력(date, time)을 쓴다.
 // 값은 문자열 하나 "2026-12-26 10:00"(날짜와 시각을 공백 하나로 이음)이다. 한쪽만 채우면 "2026-12-26 "처럼
@@ -94,6 +95,7 @@ const INPUT_CLASS = [
         :aria-describedby="describedBy"
         :class="[INPUT_CLASS, error ? 'border-danger-border' : 'border-border-strong']"
         @input="update('date', $event.target.value)"
+        @click="openPicker"
       >
       <input
         :id="`${id}-time`"
@@ -104,6 +106,7 @@ const INPUT_CLASS = [
         :aria-describedby="describedBy"
         :class="[INPUT_CLASS, error ? 'border-danger-border' : 'border-border-strong']"
         @input="update('time', $event.target.value)"
+        @click="openPicker"
       >
     </div>
     <FieldError
