@@ -1,7 +1,7 @@
 # 번호표 디자인의 처음 받는 용량 줄이기 계획
 
 - 작성일: 2026-12-22
-- 상태: 완료 (커밋 전)
+- 상태: 완료. `dev`에 합쳐짐 (PR #22, `cf58d7d`)
 - 브랜치: `feat-shadcn-redesign` (이어서 작업. 폴더 `.claude/worktrees/redesign`)
 - 관련 문서: `docs/plans/2026-12-22-shadcn-redesign.md`, `docs/04-resilience.md`, `docs/05-design.md` 6절
 
