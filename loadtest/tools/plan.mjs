@@ -3,11 +3,14 @@ import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,7 +28,7 @@ import {
 } from '../../src/shared/config.js';
 
 // 서산 PC에서 한 번 돌린다 (1-prepare.cmd). 모든 단계의 시험 팝업을 두 벌씩 만들고(API-15),
-// 계정을 PC별로 나눠 data 폴더에 넣는다. 그 뒤 loadtest 폴더를 USB에 담는다.
+// 계정을 PC별로 나눠 data 폴더에 넣는다. 각 PC로 보낼 압축 파일도 data 폴더에 만든다.
 // 시작 시각은 여기서 정하지 않는다. 각 PC에서 입력한다 (run-pc.ps1).
 //
 // 값을 빼먹으면 물어본다. 한 번에 적으려면:
@@ -34,6 +37,8 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'data');
+/** Windows에 들어 있는 tar. zip도 만들고 푼다. Git Bash의 tar는 zip을 모른다 */
+const TAR = join(process.env.SystemRoot, 'System32', 'tar.exe');
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const SEOUL_OFFSET_MS = 9 * HOUR_MS;
@@ -62,6 +67,20 @@ const FIRST_SLOT_HOUR = 10;
 const OPEN_AFTER_MS = MINUTE_MS;
 const SLOT_AFTER_DAYS = 2;
 const CREATE_TRIES = 3;
+
+/** 각 PC로 보낼 것. 압축을 풀면 이 이름의 폴더 하나가 나온다 */
+const BUNDLE_FOLDER = 'loadtest';
+const BUNDLE_ITEMS = [
+  '2-start-pc.cmd',
+  'run-pc.ps1',
+  'scenarios',
+  'lib',
+  'bin/k6.exe',
+  'data/plan.json',
+  'data/accounts',
+];
+/** 보낸 파일의 목록. 시험이 끝난 PC는 여기 적힌 파일만 지운다 (run-pc.ps1) */
+const BUNDLE_LIST = 'files.txt';
 
 const K6_VERSION = '2.4.0';
 const K6_NAME = `k6-v${K6_VERSION}-windows-amd64`;
@@ -266,14 +285,36 @@ const prepareK6 = async () => {
   mkdirSync(bin, { recursive: true });
   const zipPath = join(bin, 'k6.zip');
   writeFileSync(zipPath, zip);
-  // Windows에 들어 있는 tar. Git Bash의 tar는 zip을 풀지 못한다
-  execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', zipPath, '-C', bin]);
+  execFileSync(TAR, ['-xf', zipPath, '-C', bin]);
   renameSync(join(bin, K6_NAME, 'k6.exe'), join(bin, 'k6.exe'));
   rmSync(join(bin, K6_NAME), { recursive: true });
   rmSync(zipPath);
 };
 
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value));
+
+/** 파일이면 그 파일, 폴더면 안의 모든 파일. ROOT에서 본 경로로 돌려준다 */
+const listFiles = (item) => {
+  if (statSync(join(ROOT, item)).isFile()) return [item];
+  return readdirSync(join(ROOT, item)).flatMap((name) => listFiles(`${item}/${name}`));
+};
+
+/** 각 PC로 보낼 압축 파일 하나를 만든다. 8대가 모두 같은 파일을 받는다 */
+const writeBundle = (id) => {
+  const staging = join(DATA, 'send');
+  const folder = join(staging, BUNDLE_FOLDER);
+  const files = BUNDLE_ITEMS.flatMap(listFiles);
+  files.forEach((file) => {
+    mkdirSync(dirname(join(folder, file)), { recursive: true });
+    copyFileSync(join(ROOT, file), join(folder, file));
+  });
+  writeFileSync(join(folder, BUNDLE_LIST), files.join('\r\n'));
+  // 이름에 id를 넣는다. 받은 PC가 이 준비의 파일만 골라 지울 수 있다
+  const zipName = `loadtest-${id}.zip`;
+  execFileSync(TAR, ['-a', '-cf', `../${zipName}`, BUNDLE_FOLDER], { cwd: staging });
+  rmSync(staging, { recursive: true });
+  return join(DATA, zipName);
+};
 
 const main = async () => {
   const {
@@ -338,6 +379,9 @@ const main = async () => {
     );
   });
 
+  const bundlePath = writeBundle(id);
+  const bundleMb = Math.ceil(statSync(bundlePath).size / 1024 / 1024);
+
   console.log([
     '',
     `준비를 마쳤다 (${id}). PC ${pcs}대, 시험 팝업 ${popups.length}개.`,
@@ -348,8 +392,10 @@ const main = async () => {
     '',
     `모든 단계에 약 ${totalMs / MINUTE_MS}분이 걸린다. 토큰이 ${
       toSeoulIso(tokenExpiresMs).slice(5, 16).replace('T', ' ')}에 만료되니 그 전에 끝낸다.`,
-    '이제 loadtest 폴더를 통째로 USB에 담아 각 PC에서 2-start-pc.cmd를 더블클릭한다.',
-    'data 폴더에 로그인 토큰이 들어 있다. 다른 곳에 올리지 않는다.',
+    '',
+    `보낼 파일 (${bundleMb}MB): ${bundlePath}`,
+    '이 파일 하나를 모든 PC로 보낸다. 각 PC에서 압축을 풀고 2-start-pc.cmd를 더블클릭한다.',
+    '로그인 토큰이 들어 있다. 나에게 보내는 메시지로만 보내고, 단체 채널에는 올리지 않는다.',
   ].join('\n'));
 };
 

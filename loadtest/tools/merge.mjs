@@ -1,19 +1,30 @@
 /* global console */
+import { execFileSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
+  mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-// 모든 PC의 결과를 USB에 담은 뒤 서산 PC에서 돌린다 (3-result.cmd).
+// 각 PC가 보낸 결과 파일을 내려받은 뒤 서산 PC에서 돌린다 (3-result.cmd).
+// 다운로드 폴더나 results 폴더에 있는 result-<준비 이름>-pc-N.zip을 찾아 results 폴더에 푼다.
 // results/<준비 이름>/<단계>-<시도> 폴더를 모두 판정하고, 자세한 표를 report.md에 쓴다.
 // 판정: 무효(부하를 제대로 내지 못함) → 실패 → 통과. 모두 통과가 아니면 종료 코드 1.
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const RESULTS = join(ROOT, 'results');
+/** Windows에 들어 있는 tar. zip도 푼다 */
+const TAR = join(process.env.SystemRoot, 'System32', 'tar.exe');
 
 /** 첫 줄 서기의 p99 기준 (docs/07-plan.md 5절) */
 const FIRST_P99_LIMIT_MS = 1_000;
@@ -287,19 +298,72 @@ const readRun = (plan, directory, folder) => {
   return { run, result: judge(run, pcs) };
 };
 
+/** 이 준비의 결과 파일. 받은 시각 순서다. 같은 이름을 다시 받으면 이름 뒤에 (1)이 붙는다 */
+const findZips = (plan) => {
+  const pattern = new RegExp(`^result-${plan.id}-pc-(\\d+)(\\D.*)?\\.zip$`);
+  return [RESULTS, join(homedir(), 'Downloads')]
+    .filter((directory) => existsSync(directory))
+    .flatMap((directory) => readdirSync(directory)
+      .filter((name) => pattern.test(name))
+      .map((name) => ({
+        name,
+        path: join(directory, name),
+        pc: Number(name.match(pattern)[1]),
+      })))
+    .toSorted((a, b) => statSync(a.path).mtimeMs - statSync(b.path).mtimeMs);
+};
+
+/** 임시 폴더에 풀고 결과 파일만 옮긴다. 덜 받은 파일이 results 폴더에 섞이지 않는다 */
+const unpack = (plan, { name, path }) => {
+  const temporary = mkdtempSync(join(tmpdir(), 'loadtest-'));
+  try {
+    copyFileSync(path, join(temporary, 'result.zip'));
+    execFileSync(TAR, ['-xf', 'result.zip'], { cwd: temporary, stdio: 'pipe' });
+    const isResult = new RegExp(`^${plan.id}/\\d+-\\d+/pc-\\d+/[^/]+$`);
+    readdirSync(temporary, { recursive: true })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => isResult.test(file))
+      .forEach((file) => {
+        mkdirSync(dirname(join(RESULTS, file)), { recursive: true });
+        copyFileSync(join(temporary, file), join(RESULTS, file));
+      });
+  } catch {
+    console.error(`${name}을 풀지 못했다. 덜 받은 파일일 수 있다. 지우고 다시 받는다 (${path})`);
+    process.exitCode = 1;
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+};
+
+/** 받은 결과 파일을 모두 푼다. 같은 PC의 파일이 여럿이면 나중에 받은 것이 남는다 */
+const unpackAll = (plan) => {
+  const zips = findZips(plan);
+  zips.forEach((zip) => unpack(plan, zip));
+  if (process.exitCode) process.exit();
+  if (zips.length === 0) return;
+  const numbers = Array.from({ length: plan.pcCount }, (unused, order) => order + 1);
+  const received = numbers.filter((number) => zips.some(({ pc }) => pc === number));
+  const waiting = numbers.filter((number) => !received.includes(number));
+  console.log(`받은 결과: ${received.join(', ')}번 PC (${plan.pcCount}대 중 ${received.length}대)`);
+  if (waiting.length > 0) console.log(`아직 없는 결과: ${waiting.join(', ')}번 PC`);
+  console.log('');
+};
+
 const main = () => {
   const planPath = join(ROOT, 'data', 'plan.json');
   if (!existsSync(planPath)) {
-    console.error('data/plan.json이 없다. 준비할 때 쓴 loadtest 폴더(USB)에서 실행한다');
+    console.error('data/plan.json이 없다. 1-prepare.cmd를 돌린 loadtest 폴더에서 실행한다');
     process.exit(1);
   }
   const plan = JSON.parse(readFileSync(planPath, 'utf8'));
-  const directory = join(ROOT, 'results', plan.id);
+  unpackAll(plan);
+  const directory = join(RESULTS, plan.id);
   const folders = existsSync(directory)
     ? readdirSync(directory).filter((name) => /^\d+-\d+$/.test(name)).toSorted()
     : [];
   if (folders.length === 0) {
-    console.error(`results/${plan.id}에 결과가 없다. 각 PC에서 "결과를 USB에 담고 끝내기"를 먼저 한다`);
+    console.error(`결과가 없다. 각 PC가 보낸 result-${plan.id}-pc-N.zip을 `
+      + '다운로드 폴더에 받은 뒤 다시 실행한다');
     process.exit(1);
   }
 
