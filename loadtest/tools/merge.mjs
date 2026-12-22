@@ -1,18 +1,17 @@
 /* global console */
 import {
   existsSync,
-  mkdirSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-// 모든 PC의 results/<실행 이름>/pc-N 폴더를 모은 뒤 조정 PC에서 돌린다.
-// 판정: 무효(부하를 제대로 내지 못함) → 실패 → 통과. 통과가 아니면 종료 코드 1.
-//
-// node loadtest/tools/merge.mjs <실행 이름>
+// 모든 PC의 결과를 USB에 담은 뒤 서산 PC에서 돌린다 (3-result.cmd).
+// results/<준비 이름>/<단계>-<시도> 폴더를 모두 판정하고, 자세한 표를 report.md에 쓴다.
+// 판정: 무효(부하를 제대로 내지 못함) → 실패 → 통과. 모두 통과가 아니면 종료 코드 1.
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -20,6 +19,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIRST_P99_LIMIT_MS = 1_000;
 /** 첫 요청이 계획보다 이만큼 늦으면 발생기가 모자란 것이다 */
 const LATE_LIMIT_MS = 1_000;
+const SEOUL_OFFSET_MS = 9 * 3_600_000;
 const CPU_LIMIT = 80;
 const MEMORY_LIMIT = 90;
 /** 폴링 성공률 기준 (가정, docs/06-open-questions.md D-9) */
@@ -53,6 +53,7 @@ const percentile = (values, ratio) => {
 };
 
 const maxOf = (values) => values.reduce((max, value) => Math.max(max, value), 0);
+const formatClock = (ms) => new Date(ms + SEOUL_OFFSET_MS).toISOString().slice(11, 19);
 const sumOf = (values) => values.reduce((sum, value) => sum + value, 0);
 const countRepeated = (values) => values.length - new Set(values).size;
 const countBy = (values) => values.reduce(
@@ -79,19 +80,21 @@ const readMonitor = (path, startMs) => {
     .map(([, cpu, memory, k6Mb]) => ({ cpu, memory, k6Mb }));
 };
 
-const readPc = (run, plan, index) => {
-  const directory = join(ROOT, 'results', run, `pc-${index}`);
-  const files = ['users.jsonl', 'summary.json', 'monitor.csv'];
+const readPc = (runDirectory, index) => {
+  const directory = join(runDirectory, `pc-${index}`);
+  const files = ['run.json', 'users.jsonl', 'summary.json', 'monitor.csv'];
   const missing = files.filter((file) => !existsSync(join(directory, file)));
   if (missing.length > 0) return { index, missing };
   const lines = readLines(join(directory, 'users.jsonl'));
+  const { startMs } = JSON.parse(readFileSync(join(directory, 'run.json'), 'utf8'));
   return {
     index,
     missing,
+    startMs,
     firsts: lines.filter((line) => line.t !== undefined),
     ends: lines.filter((line) => line.e !== undefined),
     summary: JSON.parse(readFileSync(join(directory, 'summary.json'), 'utf8')),
-    monitor: readMonitor(join(directory, 'monitor.csv'), plan.startMs),
+    monitor: readMonitor(join(directory, 'monitor.csv'), startMs),
   };
 };
 
@@ -115,6 +118,10 @@ const judge = (plan, pcs) => {
   const invalid = [
     ...pcs.filter(({ missing }) => missing.length > 0)
       .map(({ index, missing }) => `PC ${index}의 결과가 없다 (${missing.join(', ')})`),
+    ...(new Set(complete.map(({ startMs }) => startMs)).size <= 1 ? [] : [
+      `시작 시각이 PC마다 다르다 (${complete
+        .map(({ index, startMs }) => `${index}번 ${formatClock(startMs)}`).join(', ')})`,
+    ]),
     ...complete.filter(({ monitor }) => monitor.length === 0)
       .map(({ index }) => `PC ${index}의 CPU·메모리 기록이 비어 있다`),
     ...complete.filter(({ monitor }) => maxOf(monitor.map(({ cpu }) => cpu)) >= CPU_LIMIT)
@@ -187,6 +194,11 @@ const apiRow = (complete, [number, name]) => {
     formatMs(maxOf(values.map(({ max }) => max)))} |`;
 };
 
+const verdictOf = ({ invalid, failed }) => {
+  if (invalid.length > 0) return '무효';
+  return failed.length > 0 ? '실패' : '통과';
+};
+
 const buildReport = (plan, result) => {
   const {
     complete,
@@ -194,11 +206,7 @@ const buildReport = (plan, result) => {
     ends,
     reserved,
   } = result;
-  const verdictOf = () => {
-    if (result.invalid.length > 0) return '무효';
-    return result.failed.length > 0 ? '실패' : '통과';
-  };
-  const verdict = verdictOf();
+  const verdict = verdictOf(result);
   const firstMs = firsts.map(({ ms }) => ms);
   const reserveMs = reserved.filter(({ reserveMs: ms }) => ms !== null)
     .map(({ reserveMs: ms }) => ms);
@@ -206,15 +214,15 @@ const buildReport = (plan, result) => {
   const perSecond = countBy(reserved.map(({ doneMs }) => Math.floor(doneMs / 1000)));
   const receivedMb = countMetric(complete, 'data_received') / 1_000_000;
 
-  const text = [
-    `# 부하 테스트 결과: ${plan.run}`,
+  return [
+    `## ${plan.name}`,
     '',
     `**판정: ${verdict}**`,
     '',
     ...result.invalid.map((reason) => `- 무효: ${reason}`),
     ...result.failed.map((reason) => `- 실패: ${reason}`),
     ...(result.invalid.length + result.failed.length > 0 ? [''] : []),
-    `- 대상 ${plan.target}, 팝업 ${plan.popupId}, 시작 ${new Date(plan.startMs).toISOString()}`,
+    `- 대상 ${plan.target}, 팝업 ${plan.popupId}, 시작 ${plan.startMs ? formatClock(plan.startMs) : '-'}`,
     `- ${plan.total.toLocaleString()}명, PC ${plan.pcCount}대, `
       + `대기열 설정(적은 값) ${plan.queue.capacity} / ${plan.queue.batch}`,
     '',
@@ -239,7 +247,7 @@ const buildReport = (plan, result) => {
     `| 전체 요청 | ${countMetric(complete, 'http_reqs').toLocaleString()}건, 받은 양 ${
       receivedMb.toFixed(0)}MB |`,
     '',
-    '## API별 시간 (PC마다 구한 값의 범위)',
+    '### API별 시간 (PC마다 구한 값의 범위)',
     '',
     '| API | 요청 수 | p50 | p99 | 최대 |',
     '| --- | --- | --- | --- | --- |',
@@ -248,7 +256,7 @@ const buildReport = (plan, result) => {
       .map((entry) => apiRow(complete, entry))
       .filter(Boolean),
     '',
-    '## PC별',
+    '### PC별',
     '',
     '| PC | 인원 | 최대 CPU | 최대 메모리 | k6 메모리 | 1명당 |',
     '| --- | --- | --- | --- | --- | --- |',
@@ -260,29 +268,60 @@ const buildReport = (plan, result) => {
         (k6Mb / Math.max(1, mine.length)).toFixed(2)}MB |`;
     }),
     '',
-    'DB의 예약 건수, 회원당 1건, 정원 초과는 백엔드가 따로 대조한다.',
-    '',
   ].join('\n');
-  return { verdict, text };
+};
+
+const readRun = (plan, directory, folder) => {
+  const [stage, attempt] = folder.split('-').map(Number);
+  const pcs = Array.from({ length: plan.pcCount }, (unused, order) => {
+    return readPc(join(directory, folder), order + 1);
+  });
+  const { users, popupIds } = plan.stages[stage];
+  const run = {
+    ...plan,
+    name: `${stage}단계 ${users.toLocaleString()}명 (${attempt}번째 시도)`,
+    total: users,
+    popupId: popupIds[attempt - 1],
+    startMs: pcs.find(({ startMs }) => startMs)?.startMs ?? null,
+  };
+  return { run, result: judge(run, pcs) };
 };
 
 const main = () => {
-  const run = process.argv[2];
-  const planPath = join(ROOT, 'data', run ?? '', 'plan.json');
-  if (!run || !existsSync(planPath)) {
-    console.error('쓰는 법: node loadtest/tools/merge.mjs <실행 이름> (data/<실행 이름>이 있어야 한다)');
+  const planPath = join(ROOT, 'data', 'plan.json');
+  if (!existsSync(planPath)) {
+    console.error('data/plan.json이 없다. 준비할 때 쓴 loadtest 폴더(USB)에서 실행한다');
     process.exit(1);
   }
   const plan = JSON.parse(readFileSync(planPath, 'utf8'));
-  const pcs = Array.from({ length: plan.pcCount }, (unused, order) => {
-    return readPc(run, plan, order + 1);
+  const directory = join(ROOT, 'results', plan.id);
+  const folders = existsSync(directory)
+    ? readdirSync(directory).filter((name) => /^\d+-\d+$/.test(name)).toSorted()
+    : [];
+  if (folders.length === 0) {
+    console.error(`results/${plan.id}에 결과가 없다. 각 PC에서 "결과를 USB에 담고 끝내기"를 먼저 한다`);
+    process.exit(1);
+  }
+
+  const runs = folders.map((folder) => readRun(plan, directory, folder));
+  console.log(`부하 테스트 ${plan.id}\n`);
+  runs.forEach(({ run, result }) => {
+    console.log(`[${verdictOf(result)}] ${run.name}`);
+    console.log(`  줄 서기 p99 ${formatMs(result.firstP99)}, 확정 예약 ${
+      result.reserved.length.toLocaleString()}건`);
+    [...result.invalid, ...result.failed].forEach((reason) => console.log(`  - ${reason}`));
   });
-  const { verdict, text } = buildReport(plan, judge(plan, pcs));
-  const directory = join(ROOT, 'results', run);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'report.md'), text);
-  console.log(text);
-  process.exitCode = verdict === '통과' ? 0 : 1;
+
+  const reportPath = join(directory, 'report.md');
+  writeFileSync(reportPath, [
+    `# 부하 테스트 결과: ${plan.id}`,
+    '',
+    'DB의 예약 건수, 회원당 1건, 정원 초과는 백엔드가 따로 대조한다.',
+    '',
+    ...runs.map(({ run, result }) => buildReport(run, result)),
+  ].join('\n'));
+  console.log(`\n자세한 표: ${reportPath}`);
+  process.exitCode = runs.every(({ result }) => verdictOf(result) === '통과') ? 0 : 1;
 };
 
 main();

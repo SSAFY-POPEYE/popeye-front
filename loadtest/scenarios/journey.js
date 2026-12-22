@@ -19,10 +19,26 @@ import {
 // - users.jsonl: 사용자마다 두 줄. t는 첫 줄 서기, e는 끝난 모습. 토큰과 회원 ID는 적지 않는다.
 // - summary.json: 폴링 성공률, API별 시간 같은 합계.
 
-const plan = JSON.parse(open(`${__ENV.LT_DATA}/plan.json`));
+const prepared = JSON.parse(open(`${__ENV.LT_DATA}/plan.json`));
 const accounts = new SharedArray('accounts', () => {
   return JSON.parse(open(`${__ENV.LT_DATA}/accounts.json`));
 });
+
+const stage = prepared.stages[Number(__ENV.LT_STAGE)];
+const pcIndex = Number(__ENV.LT_PC);
+
+/** 이번 실행. 단계, 몇 번째 시도, PC 번호, 시작 시각은 run-pc.ps1이 넘긴다 */
+const plan = {
+  ...prepared,
+  total: stage.users,
+  maxMs: stage.maxMs,
+  popupId: stage.popupIds[Number(__ENV.LT_ATTEMPT) - 1],
+  startMs: Number(__ENV.LT_START_MS),
+  pc: {
+    index: pcIndex,
+    count: Math.ceil((stage.users - pcIndex + 1) / prepared.pcCount),
+  },
+};
 
 /** 서버 시각 - 이 PC의 시각. run-pc.ps1이 API-05로 잰다. PC 시계가 틀려도 같은 순간에 시작한다 */
 const OFFSET_MS = Number(__ENV.LT_OFFSET_MS ?? 0);
@@ -227,8 +243,8 @@ const reserve = (api, entry, index) => {
 };
 
 export const setup = () => {
-  if (now() >= plan.startMs) exec.test.abort('시작 시각이 지났다. 계획을 새로 만든다');
-  if (accounts.length !== plan.pc.count) exec.test.abort('계정 수가 계획과 다르다');
+  if (now() >= plan.startMs) exec.test.abort('시작 시각이 지났다');
+  if (accounts.length < plan.pc.count) exec.test.abort('계정이 모자란다');
 };
 
 const journey = () => {
