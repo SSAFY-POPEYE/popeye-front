@@ -1,12 +1,22 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { Card } from '@/shared/shadcn/card/index.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/shadcn/table/index.js';
 import { formatDateTime } from '@/shared/time/kst.js';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
 import PageNotFound from '@/shared/ui/PageNotFound.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
@@ -21,10 +31,7 @@ import { useReports } from './adminReportQueries.js';
 // 끝날 때까지 다시 조회한다 (adminReportQueries.js).
 
 const COLUMNS = ['메모', '구간', '만든 시각', '상태'];
-const HEAD_CLASS = 'border-b border-border bg-surface-sub px-4 py-3 text-left text-[13px]'
-  + ' font-semibold whitespace-nowrap text-text-muted';
-const CELL_CLASS = 'border-b border-border p-4 text-[15px] whitespace-nowrap';
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
+const SECTION_TITLE_CLASS = 'text-lg font-semibold';
 
 const route = useRoute();
 
@@ -84,10 +91,10 @@ watch(page, () => {
     class="mx-auto flex w-full max-w-[880px] flex-col gap-7"
   >
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+      <h1 class="text-3xl leading-tight font-bold tracking-tight">
         운영 리포트
       </h1>
-      <p class="text-text-sub">
+      <p class="text-muted-foreground">
         오픈이나 부하 테스트가 끝난 구간을 골라 병목과 다음 할 일을 확인해요.
       </p>
     </div>
@@ -105,57 +112,57 @@ watch(page, () => {
       />
       <template v-if="data">
         <template v-if="rows.length > 0">
-          <div
-            class="overflow-x-auto rounded-card border border-border bg-surface"
+          <Card
+            class="py-0"
             :aria-busy="isPlaceholderData || undefined"
           >
-            <table
+            <Table
               aria-label="만든 리포트"
-              class="w-full min-w-[640px] border-collapse nums"
+              class="min-w-[640px] nums"
             >
-              <thead>
-                <tr>
-                  <th
+              <TableHeader class="bg-muted/50">
+                <TableRow>
+                  <TableHead
                     v-for="column in COLUMNS"
                     :key="column"
                     scope="col"
-                    :class="HEAD_CLASS"
+                    class="h-11 px-4 text-muted-foreground"
                   >
                     {{ column }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow
                   v-for="row in rows"
                   :key="row.reportId"
                 >
                   <!-- 메모는 관리자가 쓴 글이다. 글자로만 넣는다 -->
-                  <td :class="CELL_CLASS">
+                  <TableCell class="px-4 py-3.5">
                     <RouterLink
                       :to="{ name: 'admin-report-detail', params: { reportId: row.reportId } }"
-                      class="font-semibold text-primary-text hover:text-primary-text-hover"
+                      class="font-semibold text-link underline-offset-4 hover:underline"
                     >
                       {{ row.memo }}
                     </RouterLink>
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="px-4 py-3.5">
                     {{ row.range }}
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="px-4 py-3.5">
                     {{ row.createdAt }}
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="px-4 py-3.5">
                     <StatusBadge
                       v-if="row.badge"
                       :tone="row.badge.tone"
                       :label="row.badge.label"
                     />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </Card>
           <PageNav
             v-if="totalPages > 1"
             :page="page"
@@ -175,6 +182,10 @@ watch(page, () => {
         title="목록을 불러오지 못했어요"
         :retrying="isFetching"
         @retry="retry"
+      />
+      <PageSkeleton
+        v-else-if="!offlineNotice"
+        kind="rows"
       />
     </section>
   </div>

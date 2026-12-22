@@ -1,14 +1,22 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/shadcn/tabs/index.js';
 import { formatDateTime } from '@/shared/time/kst.js';
-import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import PageBreadcrumb from '@/shared/ui/PageBreadcrumb.vue';
 import PageNotFound from '@/shared/ui/PageNotFound.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import AdminAiAnalysis from './AdminAiAnalysis.vue';
@@ -25,7 +33,7 @@ import { useRequestAiAnalysis } from './useRequestAiAnalysis.js';
 // AI 해석이 끝나지 않았으면 끝날 때까지 다시 조회한다. 다시 열 때는 AI를 부르지 않는다.
 // 다시 조회가 실패해도 보던 표와 해석은 지우지 않는다 (vue-query가 받은 값을 남긴다).
 
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
+const SECTION_TITLE_CLASS = 'text-lg font-semibold';
 
 /** AI 해석이 끝나지 않았을 때 (명세 문구 + 새로 쓴 설명) */
 const ANALYZING_NOTICE = Object.freeze({
@@ -119,17 +127,10 @@ const retry = () => {
     v-else
     class="flex flex-col gap-7"
   >
-    <RouterLink
-      :to="{ name: 'admin-report-list' }"
-      class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
-        text-text-sub"
-    >
-      <AppIcon
-        name="chevron-left"
-        :size="18"
-      />
-      <span>운영 리포트</span>
-    </RouterLink>
+    <PageBreadcrumb
+      :parent="{ label: '운영 리포트', to: { name: 'admin-report-list' } }"
+      :current="report?.memo"
+    />
 
     <EmptyState
       v-if="notFound"
@@ -144,10 +145,10 @@ const retry = () => {
     <template v-else-if="report">
       <div class="flex flex-col gap-1.5">
         <!-- 메모는 관리자가 쓴 글이다. 글자로만 넣는다 -->
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+        <h1 class="text-3xl leading-tight font-bold tracking-tight">
           {{ report.memo }}
         </h1>
-        <p class="text-text-sub nums">
+        <p class="text-muted-foreground nums">
           {{ subtitle }}
         </p>
       </div>
@@ -158,73 +159,96 @@ const retry = () => {
         </h2>
         <template v-if="metricRows.length > 0">
           <AdminMetricsSummary :rows="metricRows" />
-          <AdminMetricsCharts :rows="metricRows" />
-          <AdminMetricsTable :rows="metricRows" />
+          <Tabs default-value="charts">
+            <TabsList
+              aria-label="보는 방법"
+              class="h-11!"
+            >
+              <TabsTrigger
+                value="charts"
+                class="px-4"
+              >
+                차트
+              </TabsTrigger>
+              <TabsTrigger
+                value="table"
+                class="px-4"
+              >
+                숫자 표
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="charts">
+              <AdminMetricsCharts :rows="metricRows" />
+            </TabsContent>
+            <TabsContent value="table">
+              <AdminMetricsTable :rows="metricRows" />
+            </TabsContent>
+          </Tabs>
         </template>
-        <p class="text-sm text-text-muted">
+        <p class="text-sm text-muted-foreground">
           서버가 집계한 값이에요. 값이 없는 칸은 –로 표시해요.
         </p>
       </section>
 
-      <section
-        class="flex flex-col gap-[18px] rounded-card border border-border bg-surface p-7"
-        aria-live="polite"
-      >
-        <h2 :class="SECTION_TITLE_CLASS">
-          AI 해석
-        </h2>
+      <Card aria-live="polite">
+        <CardHeader>
+          <CardTitle :class="SECTION_TITLE_CLASS">
+            <h2>AI 해석</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent class="flex flex-col gap-5">
+          <NoticeBand
+            v-if="aiView === AI_VIEW.ANALYZING"
+            :tone="ANALYZING_NOTICE.tone"
+            :title="ANALYZING_NOTICE.title"
+            :description="ANALYZING_NOTICE.description"
+          />
+          <NoticeBand
+            v-else-if="aiView === AI_VIEW.FAILED"
+            :tone="AI_FAILED_NOTICE.tone"
+            :title="AI_FAILED_NOTICE.title"
+            :description="AI_FAILED_NOTICE.description"
+          />
+          <NoticeBand
+            v-else-if="report.evidenceMismatch === true"
+            :tone="MISMATCH_NOTICE.tone"
+            :title="MISMATCH_NOTICE.title"
+            :description="MISMATCH_NOTICE.description"
+          />
 
-        <NoticeBand
-          v-if="aiView === AI_VIEW.ANALYZING"
-          :tone="ANALYZING_NOTICE.tone"
-          :title="ANALYZING_NOTICE.title"
-          :description="ANALYZING_NOTICE.description"
-        />
-        <NoticeBand
-          v-else-if="aiView === AI_VIEW.FAILED"
-          :tone="AI_FAILED_NOTICE.tone"
-          :title="AI_FAILED_NOTICE.title"
-          :description="AI_FAILED_NOTICE.description"
-        />
-        <NoticeBand
-          v-else-if="report.evidenceMismatch === true"
-          :tone="MISMATCH_NOTICE.tone"
-          :title="MISMATCH_NOTICE.title"
-          :description="MISMATCH_NOTICE.description"
-        />
-
-        <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
-        <NoticeBand
-          v-if="aiNotice"
-          :tone="aiNotice.tone"
-          :title="aiNotice.title"
-          :description="aiNotice.description"
-        />
-        <NoticeBand
-          v-else-if="aiFailureMessage"
-          tone="error"
-          :title="aiFailureMessage"
-        />
-        <div
-          v-if="canRequestAi"
-          class="flex"
-        >
-          <BaseButton
-            variant="secondary"
-            icon="refresh"
-            :busy="aiBusy"
-            busy-text="분석하고 있어요"
-            @click="requestAi"
+          <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
+          <NoticeBand
+            v-if="aiNotice"
+            :tone="aiNotice.tone"
+            :title="aiNotice.title"
+            :description="aiNotice.description"
+          />
+          <NoticeBand
+            v-else-if="aiFailureMessage"
+            tone="error"
+            :title="aiFailureMessage"
+          />
+          <div
+            v-if="canRequestAi"
+            class="flex"
           >
-            AI 해석 다시 받기
-          </BaseButton>
-        </div>
+            <BaseButton
+              variant="secondary"
+              icon="refresh"
+              :busy="aiBusy"
+              busy-text="분석하고 있어요"
+              @click="requestAi"
+            >
+              AI 해석 다시 받기
+            </BaseButton>
+          </div>
 
-        <AdminAiAnalysis
-          v-if="aiView === AI_VIEW.DONE"
-          :analysis="report.ai"
-        />
-      </section>
+          <AdminAiAnalysis
+            v-if="aiView === AI_VIEW.DONE"
+            :analysis="report.ai"
+          />
+        </CardContent>
+      </Card>
     </template>
 
     <NoticeBand
@@ -238,6 +262,11 @@ const retry = () => {
       title="리포트를 불러오지 못했어요"
       :retrying="isFetching"
       @retry="retry"
+    />
+
+    <PageSkeleton
+      v-else
+      kind="detail"
     />
   </div>
 </template>

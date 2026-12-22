@@ -1,4 +1,7 @@
 <script setup>
+import { Item, ItemContent, ItemGroup } from '@/shared/shadcn/item/index.js';
+import { Separator } from '@/shared/shadcn/separator/index.js';
+
 // FN-15 리포트 상세의 AI 해석 (docs/02-screens.md "AI의 답 형식").
 // AI가 쓴 글은 모두 텍스트로만 넣는다. v-html을 쓰지 않는다 (CLAUDE.md 규칙 13).
 // 모양은 부모가 adminReportFormat.js의 isValidAnalysis로 확인한 뒤에만 넘긴다.
@@ -11,7 +14,7 @@ defineProps({
   },
 });
 
-const SUB_TITLE_CLASS = 'text-base font-bold';
+const SUB_TITLE_CLASS = 'text-base font-semibold';
 const TEXT_CLASS = 'text-[15px] leading-relaxed whitespace-pre-line';
 </script>
 
@@ -26,23 +29,32 @@ const TEXT_CLASS = 'text-[15px] leading-relaxed whitespace-pre-line';
       </p>
     </section>
 
+    <Separator />
+
     <section class="flex flex-col gap-2">
       <h3 :class="SUB_TITLE_CLASS">
         구간별 상황
       </h3>
-      <ol class="flex flex-col gap-2.5">
-        <li
+      <ItemGroup class="gap-2">
+        <Item
           v-for="(phase, index) in analysis.phases"
           :key="`${phase.from}-${index}`"
-          class="flex flex-col gap-0.5 sm:flex-row sm:gap-4"
+          role="listitem"
+          variant="muted"
+          size="sm"
+          class="items-baseline"
         >
-          <span class="flex-none text-sm font-semibold text-text-muted nums sm:w-[160px]">
+          <span class="flex-none text-sm font-semibold text-muted-foreground nums sm:w-40">
             {{ phase.from }}–{{ phase.to }}
           </span>
-          <span :class="TEXT_CLASS">{{ phase.situation }}</span>
-        </li>
-      </ol>
+          <ItemContent class="min-w-60">
+            <span :class="TEXT_CLASS">{{ phase.situation }}</span>
+          </ItemContent>
+        </Item>
+      </ItemGroup>
     </section>
+
+    <Separator />
 
     <section class="flex flex-col gap-2">
       <h3 :class="SUB_TITLE_CLASS">
@@ -61,6 +73,8 @@ const TEXT_CLASS = 'text-[15px] leading-relaxed whitespace-pre-line';
         </li>
       </ul>
     </section>
+
+    <Separator />
 
     <section class="flex flex-col gap-2">
       <h3 :class="SUB_TITLE_CLASS">

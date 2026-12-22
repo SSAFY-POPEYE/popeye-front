@@ -7,6 +7,13 @@ import {
 } from 'vue';
 import { UNKNOWN_ERROR_MESSAGE } from '@/shared/api/errors.js';
 import { ADMIN_REPORT_MAX_MINUTES } from '@/shared/config.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
 import { kstDate } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
@@ -29,9 +36,7 @@ import { CREATE_OUTCOME, useCreateAdminReport } from './useCreateAdminReport.js'
 
 const emit = defineEmits(['forbidden']);
 
-const SECTION_CLASS = 'flex flex-col gap-[18px] rounded-card border border-border bg-surface p-7';
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
-const ROW_CLASS = 'grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
+const ROW_CLASS = 'grid items-start grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
 
 const form = reactive(emptyReportForm());
 
@@ -97,95 +102,97 @@ const create = async () => {
     novalidate
     @submit.prevent="create"
   >
-    <section :class="SECTION_CLASS">
-      <div class="flex flex-col gap-1">
-        <h2 :class="SECTION_TITLE_CLASS">
-          리포트 만들기
-        </h2>
-        <p class="text-sm text-text-sub">
+    <Card>
+      <CardHeader>
+        <CardTitle class="text-lg font-semibold">
+          <h2>리포트 만들기</h2>
+        </CardTitle>
+        <CardDescription>
           구간은 {{ ADMIN_REPORT_MAX_MINUTES }}분 이하로 골라 주세요. 숫자를 집계한 뒤 AI가 해석해요.
-        </p>
-      </div>
-      <!-- 보내는 동안에는 입력을 잠근다. 보낸 본문과 화면이 달라지지 않게 -->
-      <fieldset
-        class="m-0 flex min-w-0 flex-col gap-[18px] border-0 p-0"
-        :disabled="busy"
-      >
-        <div :class="ROW_CLASS">
-          <DateTimeField
-            id="report-from"
-            v-model="form.from"
-            label="시작 시각"
-            :max-date="today"
-            :error="errors.from"
-          />
-          <DateTimeField
-            id="report-to"
-            v-model="form.to"
-            label="끝 시각"
-            :max-date="today"
-            :error="errors.to"
-          />
-        </div>
-        <TextField
-          id="report-memo"
-          v-model="form.memo"
-          label="메모"
-          hint="무엇을 한 구간인지 적어 주세요. 예: LT-01 3차"
-          :error="errors.memo"
-        />
-      </fieldset>
-
-      <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
-      <NoticeBand
-        v-if="restErrors.length > 0"
-        tone="error"
-        title="입력한 내용을 확인해 주세요"
-      >
-        <p
-          v-for="reason in restErrors"
-          :key="reason"
-          class="text-sm"
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-col gap-5">
+        <!-- 보내는 동안에는 입력을 잠근다. 보낸 본문과 화면이 달라지지 않게 -->
+        <fieldset
+          class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
+          :disabled="busy"
         >
-          {{ reason }}
-        </p>
-      </NoticeBand>
-      <NoticeBand
-        v-if="notice"
-        :tone="notice.tone"
-        :title="notice.title"
-        :description="notice.description"
-      />
-      <NoticeBand
-        v-else-if="outcome && outcome.kind === CREATE_OUTCOME.METRICS_DOWN"
-        tone="error"
-        :title="outcome.message"
-      >
-        <div class="flex">
+          <div :class="ROW_CLASS">
+            <DateTimeField
+              id="report-from"
+              v-model="form.from"
+              label="시작 시각"
+              :max-date="today"
+              :error="errors.from"
+            />
+            <DateTimeField
+              id="report-to"
+              v-model="form.to"
+              label="끝 시각"
+              :max-date="today"
+              :error="errors.to"
+            />
+          </div>
+          <TextField
+            id="report-memo"
+            v-model="form.memo"
+            label="메모"
+            hint="무엇을 한 구간인지 적어 주세요. 예: LT-01 3차"
+            :error="errors.memo"
+          />
+        </fieldset>
+
+        <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
+        <NoticeBand
+          v-if="restErrors.length > 0"
+          tone="error"
+          title="입력한 내용을 확인해 주세요"
+        >
+          <p
+            v-for="reason in restErrors"
+            :key="reason"
+            class="text-sm"
+          >
+            {{ reason }}
+          </p>
+        </NoticeBand>
+        <NoticeBand
+          v-if="notice"
+          :tone="notice.tone"
+          :title="notice.title"
+          :description="notice.description"
+        />
+        <NoticeBand
+          v-else-if="outcome && outcome.kind === CREATE_OUTCOME.METRICS_DOWN"
+          tone="error"
+          :title="outcome.message"
+        >
+          <div class="flex">
+            <BaseButton
+              type="submit"
+              variant="secondary"
+              icon="refresh"
+            >
+              다시 시도
+            </BaseButton>
+          </div>
+        </NoticeBand>
+        <NoticeBand
+          v-else-if="outcome"
+          :tone="outcome.kind === CREATE_OUTCOME.FAILED ? 'error' : 'info'"
+          :title="outcome.message"
+        />
+
+        <div class="flex justify-end">
           <BaseButton
             type="submit"
-            variant="secondary"
-            icon="refresh"
+            :busy="busy"
+            busy-text="분석하고 있어요"
           >
-            다시 시도
+            리포트 만들기
           </BaseButton>
         </div>
-      </NoticeBand>
-      <NoticeBand
-        v-else-if="outcome"
-        :tone="outcome.kind === CREATE_OUTCOME.FAILED ? 'error' : 'info'"
-        :title="outcome.message"
-      />
-
-      <div class="flex justify-end">
-        <BaseButton
-          type="submit"
-          :busy="busy"
-          busy-text="분석하고 있어요"
-        >
-          리포트 만들기
-        </BaseButton>
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   </form>
 </template>
