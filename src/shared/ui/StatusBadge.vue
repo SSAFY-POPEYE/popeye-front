@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { Badge } from '@/shared/shadcn/badge/index.js';
 
 // 상태를 알리는 알약 모양 표시 (시안 Main, PopupDetail). 색만으로 알리지 않게 글자를 함께 쓴다.
 const props = defineProps({
@@ -15,20 +16,21 @@ const props = defineProps({
   },
 });
 
-const TONE_CLASS = {
-  neutral: 'bg-track text-text',
-  primary: 'bg-primary-soft text-primary-text',
-  muted: 'bg-track text-text-muted',
+const LOOKS = {
+  neutral: { variant: 'secondary', class: '' },
+  primary: { variant: 'secondary', class: 'bg-info-soft text-link' },
+  muted: { variant: 'outline', class: 'text-muted-foreground' },
 };
 
-const toneClass = computed(() => TONE_CLASS[props.tone]);
+const look = computed(() => LOOKS[props.tone]);
 </script>
 
 <template>
-  <span
-    class="inline-flex h-7 items-center rounded-bar px-2.5 text-[13px] font-semibold"
-    :class="toneClass"
+  <Badge
+    :variant="look.variant"
+    class="h-6 px-2.5 font-semibold"
+    :class="look.class"
   >
     {{ label }}
-  </span>
+  </Badge>
 </template>

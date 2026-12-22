@@ -1,5 +1,14 @@
 <script setup>
 import { computed } from 'vue';
+import { Card } from '@/shared/shadcn/card/index.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/shadcn/table/index.js';
 import { formatTimeRange } from '@/shared/time/kst.js';
 import { METRIC_COLUMNS, METRIC_GROUPS, formatMetric } from './adminReportFormat.js';
 
@@ -14,16 +23,6 @@ const props = defineProps({
   },
 });
 
-const GROUP_HEAD_CLASS = 'border-b border-l border-border bg-surface-sub px-4 py-2.5 text-left'
-  + ' text-[13px] font-semibold whitespace-nowrap text-text';
-const HEAD_CLASS = 'border-b border-border bg-surface-sub px-4 py-3 text-right text-[13px]'
-  + ' font-semibold whitespace-nowrap text-text-muted';
-const TIME_HEAD_CLASS = 'border-b border-border bg-surface-sub px-4 py-3 text-left text-[13px]'
-  + ' font-semibold whitespace-nowrap text-text-muted';
-const CELL_CLASS = 'border-b border-border px-4 py-3 text-right text-[15px] whitespace-nowrap';
-const TIME_CELL_CLASS = 'border-b border-border px-4 py-3 text-left text-[15px] font-medium'
-  + ' whitespace-nowrap';
-
 const tableRows = computed(() => props.rows.map((row, index) => ({
   key: `${row.from}-${index}`,
   time: formatTimeRange(row.from, row.to),
@@ -37,61 +36,61 @@ const headLabel = (column) => (column.unit ? `${column.label} (${column.unit})` 
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-card border border-border bg-surface">
-    <table
+  <Card class="py-0">
+    <Table
       aria-label="집계한 숫자"
-      class="w-full border-collapse nums"
+      class="nums"
     >
-      <thead>
-        <tr>
-          <th
+      <TableHeader class="bg-muted/50">
+        <TableRow>
+          <TableHead
             rowspan="2"
             scope="col"
-            :class="TIME_HEAD_CLASS"
+            class="px-4 text-muted-foreground"
           >
             시각
-          </th>
-          <th
+          </TableHead>
+          <TableHead
             v-for="group in METRIC_GROUPS"
             :key="group.label"
             :colspan="group.columns.length"
             scope="colgroup"
-            :class="GROUP_HEAD_CLASS"
+            class="border-l px-4"
           >
             {{ group.label }}
-          </th>
-        </tr>
-        <tr>
-          <th
+          </TableHead>
+        </TableRow>
+        <TableRow>
+          <TableHead
             v-for="column in METRIC_COLUMNS"
             :key="column.key"
             scope="col"
-            :class="HEAD_CLASS"
+            class="px-4 text-right text-muted-foreground"
           >
             {{ headLabel(column) }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow
           v-for="row in tableRows"
           :key="row.key"
         >
-          <th
+          <TableHead
             scope="row"
-            :class="TIME_CELL_CLASS"
+            class="px-4"
           >
             {{ row.time }}
-          </th>
-          <td
+          </TableHead>
+          <TableCell
             v-for="cell in row.cells"
             :key="cell.key"
-            :class="CELL_CLASS"
+            class="px-4 py-3 text-right"
           >
             {{ cell.value }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </Card>
 </template>

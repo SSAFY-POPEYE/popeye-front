@@ -3,12 +3,21 @@ import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/shared/auth/authStore.js';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from '@/shared/shadcn/item/index.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import MyReservationItem from './MyReservationItem.vue';
@@ -58,21 +67,34 @@ watch(page, () => {
   window.scrollTo({ top: 0 });
 });
 
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
-const LINK_CARD_CLASS = 'flex items-center justify-between gap-4 rounded-card border border-border'
-  + ' bg-surface px-6 py-[22px] text-text focus-visible:outline-2 focus-visible:outline-offset-2'
-  + ' focus-visible:outline-primary-text';
+/** 다른 화면으로 가는 줄 */
+const shortcuts = computed(() => [
+  {
+    section: '팝업 관리',
+    title: '내가 등록한 팝업 보기',
+    description: '회원이면 누구나 팝업을 등록할 수 있어요.',
+    to: { name: 'host-popup-list' },
+  },
+  isAdmin.value && {
+    section: '운영 리포트',
+    title: '운영 리포트 보기',
+    description: '구간을 골라 지표와 AI 해석을 봐요.',
+    to: { name: 'admin-report-list' },
+  },
+].filter(Boolean));
+
+const SECTION_TITLE_CLASS = 'text-lg font-semibold';
 </script>
 
 <template>
   <div class="mx-auto flex w-full max-w-[880px] flex-col gap-7">
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+      <h1 class="page-title">
         마이페이지
       </h1>
       <p
         v-if="member"
-        class="text-text-sub"
+        class="text-muted-foreground"
       >
         {{ member.name }} 님
       </p>
@@ -89,8 +111,8 @@ const LINK_CARD_CLASS = 'flex items-center justify-between gap-4 rounded-card bo
       />
       <template v-if="data">
         <template v-if="items.length > 0">
-          <ul
-            class="flex flex-col gap-3"
+          <ItemGroup
+            class="gap-3"
             :aria-busy="isPlaceholderData || undefined"
           >
             <MyReservationItem
@@ -98,7 +120,7 @@ const LINK_CARD_CLASS = 'flex items-center justify-between gap-4 rounded-card bo
               :key="reservation.reservationId"
               :reservation="reservation"
             />
-          </ul>
+          </ItemGroup>
           <PageNav
             v-if="totalPages > 1"
             :page="page"
@@ -123,45 +145,37 @@ const LINK_CARD_CLASS = 'flex items-center justify-between gap-4 rounded-card bo
         :retrying="isFetching"
         @retry="retry"
       />
-    </section>
-
-    <section class="flex flex-col gap-3.5">
-      <h2 :class="SECTION_TITLE_CLASS">
-        팝업 관리
-      </h2>
-      <RouterLink
-        :to="{ name: 'host-popup-list' }"
-        :class="LINK_CARD_CLASS"
-      >
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="text-base font-semibold">내가 등록한 팝업 보기</span>
-          <span class="text-sm text-text-sub">회원이면 누구나 팝업을 등록할 수 있어요.</span>
-        </span>
-        <span class="flex text-text-muted">
-          <AppIcon name="chevron-right" />
-        </span>
-      </RouterLink>
+      <PageSkeleton
+        v-else-if="!offlineNotice"
+        kind="rows"
+      />
     </section>
 
     <section
-      v-if="isAdmin"
+      v-for="shortcut in shortcuts"
+      :key="shortcut.section"
       class="flex flex-col gap-3.5"
     >
       <h2 :class="SECTION_TITLE_CLASS">
-        운영 리포트
+        {{ shortcut.section }}
       </h2>
-      <RouterLink
-        :to="{ name: 'admin-report-list' }"
-        :class="LINK_CARD_CLASS"
+      <Item
+        as-child
+        variant="outline"
+        class="rounded-xl border-transparent bg-card px-6 py-5"
       >
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="text-base font-semibold">운영 리포트 보기</span>
-          <span class="text-sm text-text-sub">구간을 골라 지표와 AI 해석을 봐요.</span>
-        </span>
-        <span class="flex text-text-muted">
-          <AppIcon name="chevron-right" />
-        </span>
-      </RouterLink>
+        <RouterLink :to="shortcut.to">
+          <ItemContent>
+            <ItemTitle class="text-base font-semibold">
+              {{ shortcut.title }}
+            </ItemTitle>
+            <ItemDescription>{{ shortcut.description }}</ItemDescription>
+          </ItemContent>
+          <ItemActions class="text-muted-foreground">
+            <AppIcon name="chevron-right" />
+          </ItemActions>
+        </RouterLink>
+      </Item>
     </section>
   </div>
 </template>

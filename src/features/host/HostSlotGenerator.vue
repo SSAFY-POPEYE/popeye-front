@@ -1,6 +1,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { TIME_SLOT_INTERVAL_MINUTES } from '@/shared/config.js';
+import { Field, FieldLabel } from '@/shared/shadcn/field/index.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/shadcn/select/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
 import TextField from '@/shared/ui/TextField.vue';
@@ -79,12 +87,6 @@ const make = () => {
   madeCount.value = slots.length;
 };
 
-// v-model과 @keydown.enter를 쓰지 않는다. 다른 화면이 쓰지 않는 Vue 도우미가 처음 받는 JS에 붙는다
-// (HostLeaveDialog.vue와 같은 이유)
-const onIntervalChange = (event) => {
-  settings.intervalMinutes = Number(event.target.value);
-};
-
 // 등록 폼 안에 있다. 칸에서 Enter를 누르면 등록이 아니라 시간대를 만든다. 버튼의 Enter는 클릭으로 온다
 const onKeydown = (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
@@ -98,17 +100,17 @@ const onKeydown = (event) => {
   <div
     role="group"
     aria-labelledby="host-generator-title"
-    class="flex flex-col gap-4 rounded-item border border-border bg-surface-sub p-5"
+    class="flex flex-col gap-4 rounded-lg border bg-muted/50 p-5"
     @keydown="onKeydown"
   >
     <div class="flex flex-col gap-1">
       <h3
         id="host-generator-title"
-        class="text-[17px] font-bold"
+        class="text-base font-semibold"
       >
         한 번에 만들기
       </h3>
-      <p class="text-sm text-text-sub">
+      <p class="text-sm text-muted-foreground">
         운영 기간의 날짜마다 같은 시간대를 만들어요. 간격보다 짧게 남는 시간은 만들지 않아요.
       </p>
     </div>
@@ -127,30 +129,32 @@ const onKeydown = (event) => {
         label="하루 종료 시각"
         :error="shown.endTime"
       />
-      <div class="flex min-w-0 flex-col gap-1.5">
-        <label
+      <Field class="min-w-0 gap-2">
+        <FieldLabel
           :for="inputId('interval')"
-          class="text-sm font-semibold"
+          class="font-semibold"
         >
           간격
-        </label>
-        <select
-          :id="inputId('interval')"
-          :value="settings.intervalMinutes"
-          class="h-12 w-full min-w-0 rounded-button border border-border-strong bg-surface px-3
-            text-base text-text focus-visible:outline-2 focus-visible:-outline-offset-1
-            focus-visible:outline-primary-text"
-          @change="onIntervalChange"
-        >
-          <option
-            v-for="minutes in TIME_SLOT_INTERVAL_MINUTES"
-            :key="minutes"
-            :value="minutes"
+        </FieldLabel>
+        <Select v-model="settings.intervalMinutes">
+          <SelectTrigger
+            :id="inputId('interval')"
+            class="w-full bg-background px-3 text-base data-[size=default]:h-11 md:text-sm"
           >
-            {{ formatInterval(minutes) }}
-          </option>
-        </select>
-      </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="minutes in TIME_SLOT_INTERVAL_MINUTES"
+              :key="minutes"
+              :value="minutes"
+              class="min-h-9"
+            >
+              {{ formatInterval(minutes) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
       <TextField
         :id="inputId('capacity')"
         v-model="settings.capacity"
@@ -161,6 +165,7 @@ const onKeydown = (event) => {
     </div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <BaseButton
+        class="h-11"
         variant="secondary"
         :disabled="disabled"
         :aria-describedby="replaces ? 'host-generator-replace' : undefined"
@@ -171,7 +176,7 @@ const onKeydown = (event) => {
       <p
         v-if="replaces"
         id="host-generator-replace"
-        class="text-sm text-text-sub"
+        class="text-sm text-muted-foreground"
       >
         지금 입력한 시간대 {{ filledCount }}개는 새로 만든 것으로 바뀌어요
       </p>

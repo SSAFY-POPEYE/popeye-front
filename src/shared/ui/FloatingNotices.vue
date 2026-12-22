@@ -50,7 +50,7 @@ onBeforeUnmount(() => {
     <div
       v-for="notice in notices"
       :key="notice.id"
-      class="pointer-events-auto w-full max-w-[480px] rounded-item shadow-lg"
+      class="pointer-events-auto w-full max-w-[480px] rounded-lg shadow-lg"
     >
       <NoticeBand
         :tone="notice.tone"

@@ -65,26 +65,11 @@ const select = (timeSlot) => {
   emit('select', timeSlot.slotId);
 };
 
-const FOCUS_CLASS = 'focus-visible:outline-2 focus-visible:outline-offset-2 '
-  + 'focus-visible:outline-primary-text';
-
-const DATE_CLASS = {
-  selected: 'border-text bg-text text-white',
-  idle: 'border-border bg-surface text-text',
-};
-
-const SLOT_CLASS = {
-  closed: 'cursor-not-allowed border border-border bg-surface-sub text-text-muted',
-  // 테두리가 2px라 안쪽 여백을 1px씩 줄여 크기를 맞춘다 (시안 ReserveLastMinute)
-  selected: 'border-2 border-primary bg-primary-soft px-[15px] py-[13px] text-text',
-  idle: 'border border-border-strong bg-surface text-text',
-};
-
-const slotClass = (timeSlot) => {
-  if (timeSlot.closed) return SLOT_CLASS.closed;
-  if (timeSlot.selected) return SLOT_CLASS.selected;
-  return [SLOT_CLASS.idle, props.locked ? '' : 'cursor-pointer'];
-};
+// 고르면 옅은 파랑 바탕에 파란 테두리. 다시 눌러도 풀리지 않는다
+const TILE_CLASS = 'rounded-lg border bg-card outline-none hover:not-disabled:border-input'
+  + ' focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary'
+  + ' aria-pressed:bg-info-soft aria-pressed:text-link aria-pressed:ring-1 aria-pressed:ring-primary'
+  + ' disabled:cursor-not-allowed';
 </script>
 
 <template>
@@ -99,52 +84,57 @@ const slotClass = (timeSlot) => {
         :key="date"
         type="button"
         :aria-pressed="date === selectedDate"
-        class="flex h-[60px] w-[84px] cursor-pointer flex-col items-center justify-center gap-0.5
-          rounded-item border"
-        :class="[date === selectedDate ? DATE_CLASS.selected : DATE_CLASS.idle, FOCUS_CLASS]"
+        class="flex h-17 w-23 flex-col items-center justify-center gap-0.5 font-medium"
+        :class="TILE_CLASS"
         @click="selectDate(date)"
       >
-        <span class="text-base font-bold">{{ formatDateButton(date).label }}</span>
+        <span class="text-xl leading-tight font-extrabold tracking-tight">{{ formatDateButton(date).label }}</span>
         <span class="text-[13px]">{{ formatDateButton(date).weekday }}</span>
       </button>
     </div>
 
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] gap-3 nums">
+    <div
+      role="group"
+      aria-label="방문 시간대"
+      class="grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] gap-3 nums"
+    >
       <button
         v-for="timeSlot in shownSlots"
         :key="timeSlot.slotId"
         type="button"
-        :disabled="timeSlot.closed || locked"
         :aria-pressed="timeSlot.selected"
-        class="flex min-h-[76px] flex-col items-start gap-1 rounded-item px-4 py-3.5 text-left"
-        :class="[slotClass(timeSlot), FOCUS_CLASS]"
+        :disabled="timeSlot.closed || locked"
+        class="flex min-h-22 flex-col items-start justify-center gap-1 px-5 py-4 text-left"
+        :class="[TILE_CLASS, {
+          'bg-card/45 text-muted-foreground': timeSlot.closed,
+          'disabled:opacity-50': !timeSlot.closed && !timeSlot.selected,
+        }]"
         @click="select(timeSlot)"
       >
-        <span class="flex w-full items-center justify-between gap-2 text-[17px] font-bold">
+        <span class="flex w-full items-center justify-between gap-2 text-[19px] font-extrabold tracking-tight">
           <span :class="{ 'line-through': timeSlot.closed }">{{ timeSlot.time }}</span>
-          <span
+          <AppIcon
             v-if="timeSlot.selected && !timeSlot.closed"
-            class="flex text-primary"
-          >
-            <AppIcon
-              name="check"
-              :size="18"
-            />
-          </span>
+            name="check"
+            :size="20"
+          />
         </span>
         <span
           v-if="timeSlot.closed"
-          class="text-sm font-semibold text-text-muted"
+          class="text-sm font-semibold"
         >마감</span>
         <span
           v-else
           class="text-sm font-medium"
-          :class="timeSlot.low ? 'text-danger-text' : 'text-text-sub'"
+          :class="{
+            'text-destructive': timeSlot.low && !timeSlot.selected,
+            'text-muted-foreground': !timeSlot.low && !timeSlot.selected,
+          }"
         >남은 자리 {{ timeSlot.remainingCapacity }}</span>
       </button>
     </div>
 
-    <p class="text-sm text-text-muted">
+    <p class="text-sm text-muted-foreground">
       남은 자리는 예약 버튼을 누른 순간 줄어요. 고르는 동안에는 자리를 잡아 두지 않아요.
     </p>
   </div>

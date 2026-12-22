@@ -22,13 +22,12 @@ const props = defineProps({
 });
 
 const TONES = {
-  queue: { track: 'h-2 bg-track', bar: 'bg-primary' },
-  countdown: { track: 'h-1.5 bg-border', bar: 'bg-text' },
-  danger: { track: 'h-1.5 bg-danger-soft-border', bar: 'bg-danger-border' },
+  queue: { track: 'h-6 bg-border', bar: 'bg-primary' },
+  countdown: { track: 'h-4 bg-border', bar: 'bg-primary' },
+  danger: { track: 'h-4 bg-destructive-border', bar: 'bg-destructive' },
 };
 
 const percent = computed(() => Math.round(Math.min(100, Math.max(0, props.value))));
-const tone = computed(() => TONES[props.tone]);
 </script>
 
 <template>
@@ -38,13 +37,13 @@ const tone = computed(() => TONES[props.tone]);
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="percent"
-    class="w-full overflow-hidden rounded-bar"
-    :class="tone.track"
+    class="ticks w-full overflow-hidden"
+    :class="TONES[tone].track"
   >
     <div
-      class="h-full rounded-bar transition-[width] duration-500"
-      :class="tone.bar"
-      :style="{ width: `${percent}%` }"
+      class="size-full transition-transform duration-500"
+      :class="TONES[tone].bar"
+      :style="{ transform: `translateX(-${100 - percent}%)` }"
     />
   </div>
 </template>

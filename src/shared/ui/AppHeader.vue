@@ -5,11 +5,13 @@ import { useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { useAuthStore } from '@/shared/auth/authStore.js';
 import { loginLocation, safeRedirect } from '@/shared/auth/redirect.js';
+import { buttonVariants } from '@/shared/shadcn/button/index.js';
+import AccountMenu from './AccountMenu.vue';
 import FocusLeaveDialog from './FocusLeaveDialog.vue';
 import { headerContext, leaveQuestion } from './headerContext.js';
 
 // 머리말 (docs/05-design.md 3절, 시안 Login·My의 머리말).
-// 손님: 팝업 · 로그인 · 회원가입. 회원: 팝업 · 마이페이지 · "OOO 님" · 로그아웃.
+// 손님: 팝업 · 로그인 · 회원가입. 회원: 팝업 · 마이페이지 · "OOO 님"(누르면 메뉴. 로그아웃은 그 안).
 // 관리자(role ADMIN)에게만 마이페이지 뒤에 운영 리포트를 보여준다 (FN-14). 권한 검사는 가드와 서버가 한다.
 // 로그인과 회원가입 링크는 지금 보던 화면을 돌아올 곳으로 넘긴다 (FN-02).
 // 대기·예약 화면(route.meta.focus)은 시안 QueueWaiting처럼 메뉴 대신 팝업 이름(headerContext)만
@@ -67,103 +69,99 @@ const logout = () => {
 };
 
 const NAV_LINK_CLASS = [
-  'inline-flex min-h-11 items-center rounded-lg px-3',
-  'text-[15px] font-medium text-text',
+  buttonVariants({ variant: 'ghost' }),
+  'h-11 px-3 text-[15px] text-muted-foreground aria-[current=page]:font-bold'
+    + ' aria-[current=page]:text-foreground',
 ];
+/** 회원에게는 같은 링크가 이름 메뉴에도 있다. 좁은 화면에서는 메뉴만 둔다 */
+const MEMBER_LINK_CLASS = [...NAV_LINK_CLASS, 'max-sm:hidden'];
 </script>
 
 <template>
-  <header
-    class="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b border-border
-      bg-surface px-8 py-2"
-  >
-    <component
-      :is="logo.is"
-      :to="logo.to"
-      :type="logo.type"
-      class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[20px] font-extrabold
-        tracking-[-0.02em] text-text"
-      @click="onLogoClick"
-    >
-      <svg
-        aria-hidden="true"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        class="flex-none"
+  <header>
+    <div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-8">
+      <component
+        :is="logo.is"
+        :to="logo.to"
+        :type="logo.type"
+        class="inline-flex min-h-11 items-center gap-2 rounded-md text-xl font-extrabold
+          tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        @click="onLogoClick"
       >
-        <circle
-          cx="12"
-          cy="12"
-          r="11"
-          class="fill-text"
-        />
-        <circle
-          cx="15.5"
-          cy="9.5"
-          r="4"
-          class="fill-surface"
-        />
-      </svg>
-      <span>POP-EYE</span>
-    </component>
-    <span
-      v-if="focus"
-      class="text-sm text-text-sub"
-    >
-      {{ headerContext }}
-    </span>
-    <nav
-      v-else
-      aria-label="주요 메뉴"
-      class="flex flex-wrap items-center gap-1"
-    >
-      <RouterLink
-        :to="{ name: 'popup-list' }"
-        :class="NAV_LINK_CLASS"
+        <svg
+          aria-hidden="true"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          class="flex-none"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="11"
+            class="fill-foreground"
+          />
+          <circle
+            cx="15.5"
+            cy="9.5"
+            r="4"
+            class="fill-page"
+          />
+        </svg>
+        <span>POP-EYE</span>
+      </component>
+      <span
+        v-if="focus"
+        class="text-sm text-muted-foreground"
       >
-        팝업
-      </RouterLink>
-      <template v-if="isLoggedIn">
+        {{ headerContext }}
+      </span>
+      <nav
+        v-else
+        aria-label="주요 메뉴"
+        class="flex flex-wrap items-center gap-1"
+      >
         <RouterLink
-          :to="{ name: 'my' }"
-          :class="NAV_LINK_CLASS"
+          :to="{ name: 'popup-list' }"
+          :class="isLoggedIn ? MEMBER_LINK_CLASS : NAV_LINK_CLASS"
         >
-          마이페이지
+          팝업
         </RouterLink>
-        <RouterLink
-          v-if="member?.role === 'ADMIN'"
-          :to="{ name: 'admin-report-list' }"
-          :class="NAV_LINK_CLASS"
-        >
-          운영 리포트
-        </RouterLink>
-        <span class="ml-2 text-[15px] font-medium text-text">{{ member?.name }} 님</span>
-        <button
-          type="button"
-          class="cursor-pointer"
-          :class="NAV_LINK_CLASS"
-          @click="logout"
-        >
-          로그아웃
-        </button>
-      </template>
-      <template v-else>
-        <RouterLink
-          :to="loginTo"
-          :class="NAV_LINK_CLASS"
-        >
-          로그인
-        </RouterLink>
-        <RouterLink
-          :to="signupTo"
-          class="inline-flex min-h-11 items-center justify-center rounded-button border
-            border-border-strong bg-surface px-4 text-[15px] font-semibold text-text"
-        >
-          회원가입
-        </RouterLink>
-      </template>
-    </nav>
+        <template v-if="isLoggedIn">
+          <RouterLink
+            :to="{ name: 'my' }"
+            :class="MEMBER_LINK_CLASS"
+          >
+            마이페이지
+          </RouterLink>
+          <RouterLink
+            v-if="member?.role === 'ADMIN'"
+            :to="{ name: 'admin-report-list' }"
+            :class="MEMBER_LINK_CLASS"
+          >
+            운영 리포트
+          </RouterLink>
+          <AccountMenu
+            :member="member"
+            @logout="logout"
+          />
+        </template>
+        <template v-else>
+          <RouterLink
+            :to="loginTo"
+            :class="NAV_LINK_CLASS"
+          >
+            로그인
+          </RouterLink>
+          <RouterLink
+            :to="signupTo"
+            :class="[buttonVariants({ variant: 'outline' }), 'h-11 px-4 text-[15px]']"
+          >
+            회원가입
+          </RouterLink>
+        </template>
+      </nav>
+    </div>
   </header>
   <FocusLeaveDialog
     v-if="asking && leaveQuestion"

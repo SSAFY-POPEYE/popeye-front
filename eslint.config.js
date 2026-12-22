@@ -22,6 +22,15 @@ export default [
     },
   },
   {
+    // shadcn-vue CLI가 만든 코드 (실험, docs/plans/2026-12-22-shadcn-trial.md).
+    // Button, Card 같은 한 단어 이름과 기본값 없는 props가 shadcn의 모양이라 그대로 둔다.
+    files: ['src/shared/shadcn/**/*.vue'],
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      'vue/require-default-prop': 'off',
+    },
+  },
+  {
     files: ['*.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },

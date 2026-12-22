@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { Badge } from '@/shared/shadcn/badge/index.js';
 import { formatMonthDay, formatTimeRange, kstDateOf } from '@/shared/time/kst.js';
 
 // 팝업 상세의 방문 시간대 (시안 PopupDetail). 한국 날짜로 묶어 날짜 버튼으로 고르게 한다.
@@ -33,16 +34,11 @@ const selectedSlots = computed(() => slotsByDate.value[selectedDate.value] ?? []
 const selectDate = (date) => {
   selectedDate.value = date;
 };
-
-const DATE_BUTTON_CLASS = {
-  selected: 'border-text bg-text text-white',
-  idle: 'border-border bg-surface text-text',
-};
 </script>
 
 <template>
   <section class="flex flex-col gap-3.5">
-    <h2 class="text-xl leading-[1.35] font-bold tracking-[-0.01em]">
+    <h2 class="text-xl font-bold tracking-tight">
       방문 시간대
     </h2>
     <div
@@ -55,25 +51,28 @@ const DATE_BUTTON_CLASS = {
         :key="date"
         type="button"
         :aria-pressed="date === selectedDate"
-        class="h-11 cursor-pointer rounded-button border px-3.5 text-[15px] font-semibold
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
-        :class="date === selectedDate ? DATE_BUTTON_CLASS.selected : DATE_BUTTON_CLASS.idle"
+        class="h-11 rounded-md border bg-card px-4 text-[15px] font-semibold outline-none
+          hover:border-input focus-visible:ring-3 focus-visible:ring-ring/50
+          aria-pressed:border-primary aria-pressed:bg-info-soft aria-pressed:text-link"
         @click="selectDate(date)"
       >
         {{ formatMonthDay(date) }}
       </button>
     </div>
-    <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-2 nums">
+    <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-2 nums">
       <li
         v-for="timeSlot in selectedSlots"
         :key="timeSlot.slotId"
-        class="flex h-10 items-center justify-center rounded-lg border border-border text-[15px]
-          text-text-sub"
       >
-        {{ formatTimeRange(timeSlot.startsAt, timeSlot.endsAt) }}
+        <Badge
+          variant="outline"
+          class="h-10 w-full rounded-md border-input/60 text-sm font-semibold"
+        >
+          {{ formatTimeRange(timeSlot.startsAt, timeSlot.endsAt) }}
+        </Badge>
       </li>
     </ul>
-    <p class="text-sm text-text-muted">
+    <p class="text-sm text-muted-foreground">
       남은 자리는 예약 화면에서 볼 수 있어요.
     </p>
   </section>

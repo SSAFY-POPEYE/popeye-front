@@ -1,6 +1,6 @@
 <script setup>
-import AppIcon from './AppIcon.vue';
 import BaseButton from './BaseButton.vue';
+import EmptyState from './EmptyState.vue';
 
 // 화면 조회(목록, 상세, 마이페이지)가 실패했을 때 (FN-11). 자동으로 다시 조회하지 않는다.
 // 시안: ListFailed
@@ -25,34 +25,18 @@ const emit = defineEmits(['retry']);
 </script>
 
 <template>
-  <section
-    class="flex flex-col items-center gap-3 rounded-card border border-border bg-surface px-6 py-18
-      text-center"
+  <EmptyState
+    icon="warning"
+    :title="title"
+    :description="description"
   >
-    <span class="flex size-14 items-center justify-center rounded-full bg-track text-text-sub">
-      <AppIcon
-        name="warning"
-        :size="26"
-      />
-    </span>
-    <h2 class="text-[22px] leading-[1.35] font-bold tracking-[-0.01em]">
-      {{ title }}
-    </h2>
-    <p
-      v-if="description"
-      class="max-w-[420px] text-[15px] text-text-sub"
+    <BaseButton
+      variant="secondary"
+      icon="refresh"
+      :busy="retrying"
+      @click="emit('retry')"
     >
-      {{ description }}
-    </p>
-    <div class="mt-2">
-      <BaseButton
-        variant="secondary"
-        icon="refresh"
-        :busy="retrying"
-        @click="emit('retry')"
-      >
-        다시 시도
-      </BaseButton>
-    </div>
-  </section>
+      다시 시도
+    </BaseButton>
+  </EmptyState>
 </template>

@@ -1,6 +1,15 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { Card } from '@/shared/shadcn/card/index.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/shadcn/table/index.js';
 import { formatDateTime, formatPeriod } from '@/shared/time/kst.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
@@ -8,6 +17,7 @@ import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
@@ -18,9 +28,6 @@ import { useHostPopups } from './hostQueries.js';
 // 운영이 끝난 팝업도 나온다. 화면 조회라 실패해도 자동으로 다시 조회하지 않는다.
 
 const COLUMNS = ['이름', '운영 기간', '예약 오픈 시각', '상태'];
-const HEAD_CLASS = 'border-b border-border bg-surface-sub px-4 py-3 text-left text-[13px]'
-  + ' font-semibold whitespace-nowrap text-text-muted';
-const CELL_CLASS = 'border-b border-border p-4 text-[15px] whitespace-nowrap';
 
 const route = useRoute();
 
@@ -75,10 +82,10 @@ watch(page, () => {
   <div class="flex flex-col gap-7">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="flex flex-col gap-1.5">
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+        <h1 class="page-title">
           팝업 관리
         </h1>
-        <p class="text-text-sub">
+        <p class="text-muted-foreground">
           내가 등록한 팝업이에요.
         </p>
       </div>
@@ -99,56 +106,56 @@ watch(page, () => {
     />
     <template v-if="data">
       <template v-if="rows.length > 0">
-        <div
-          class="overflow-x-auto rounded-card border border-border bg-surface"
+        <Card
+          class="py-0"
           :aria-busy="isPlaceholderData || undefined"
         >
-          <table
+          <Table
             aria-label="내가 등록한 팝업"
-            class="w-full min-w-[640px] border-collapse nums"
+            class="min-w-[640px] nums"
           >
-            <thead>
-              <tr>
-                <th
+            <TableHeader class="bg-muted/50">
+              <TableRow>
+                <TableHead
                   v-for="column in COLUMNS"
                   :key="column"
                   scope="col"
-                  :class="HEAD_CLASS"
+                  class="h-11 px-4 text-muted-foreground"
                 >
                   {{ column }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow
                 v-for="row in rows"
                 :key="row.popupId"
               >
-                <td :class="CELL_CLASS">
+                <TableCell class="px-4 py-3.5">
                   <RouterLink
                     :to="{ name: 'host-popup-detail', params: { popupId: row.popupId } }"
-                    class="font-semibold text-primary-text hover:text-primary-text-hover"
+                    class="font-semibold text-link underline-offset-4 hover:underline"
                   >
                     {{ row.name }}
                   </RouterLink>
-                </td>
-                <td :class="CELL_CLASS">
+                </TableCell>
+                <TableCell class="px-4 py-3.5">
                   {{ row.period }}
-                </td>
-                <td :class="CELL_CLASS">
+                </TableCell>
+                <TableCell class="px-4 py-3.5">
                   {{ row.opensAt }}
-                </td>
-                <td :class="CELL_CLASS">
+                </TableCell>
+                <TableCell class="px-4 py-3.5">
                   <StatusBadge
                     v-if="row.status"
                     :tone="row.status.tone"
                     :label="row.status.label"
                   />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </Card>
         <PageNav
           v-if="totalPages > 1"
           :page="page"
@@ -174,6 +181,10 @@ watch(page, () => {
       title="목록을 불러오지 못했어요"
       :retrying="isFetching"
       @retry="retry"
+    />
+    <PageSkeleton
+      v-else-if="!offlineNotice"
+      kind="rows"
     />
   </div>
 </template>
