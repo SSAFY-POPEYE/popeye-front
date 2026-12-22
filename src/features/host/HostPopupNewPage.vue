@@ -22,6 +22,7 @@ import FieldError from '@/shared/ui/FieldError.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
 import HostLeaveDialog from './HostLeaveDialog.vue';
+import HostSlotGenerator from './HostSlotGenerator.vue';
 import HostTimeSlotRows from './HostTimeSlotRows.vue';
 import { maxVisitors } from './hostFormat.js';
 import {
@@ -35,6 +36,7 @@ import {
   toHostPopupBody,
   validateHostPopup,
 } from './hostPopupForm.js';
+import { countFilledRows } from './hostSlotGenerator.js';
 import { UNCERTAIN_MESSAGE, useCreateHostPopup } from './useCreateHostPopup.js';
 
 // FN-13 팝업 등록 (docs/02-screens.md). 시안 HostNew, HostNewError.
@@ -77,6 +79,8 @@ const rowErrors = ref({});
 /** 칸을 찾지 못한 서버의 문구 */
 const restErrors = ref([]);
 const showInvalid = ref(false);
+/** "한 번에 만들기"로 방금 만든 시간대 수. 그 뒤에 행을 고치거나 더하거나 지우면 0 */
+const madeCount = ref(0);
 
 const {
   busy,
@@ -156,6 +160,7 @@ const updateRow = (id, field, value) => {
   if (!row) return;
   row[field] = value;
   rowErrors.value = withoutRow(id);
+  madeCount.value = 0;
 };
 
 const focusById = (id) => {
@@ -166,6 +171,7 @@ const addRow = async () => {
   const row = newRow();
   form.timeSlots.push(row);
   errors.timeSlots = '';
+  madeCount.value = 0;
   await nextTick();
   focusById(`host-slot-${row.id}-date`);
 };
@@ -174,6 +180,15 @@ const addRow = async () => {
 const removeRow = (id) => {
   form.timeSlots = form.timeSlots.filter((row) => row.id !== id);
   rowErrors.value = {};
+  madeCount.value = 0;
+};
+
+// 한 번에 만들기 (12-22 서산 결정: 있던 행은 모두 새 행으로 바꾼다). 몇 개가 바뀌는지는 누르기 전에 보여준다
+const filledCount = computed(() => countFilledRows(form.timeSlots));
+const replaceRows = (slots) => {
+  form.timeSlots = slots.map((slot) => ({ ...newRow(), ...slot }));
+  rowErrors.value = {};
+  errors.timeSlots = '';
 };
 
 // 날짜 칸에서 고를 수 있는 범위 (06-open-questions F-83). 달력에서 고를 수 없게 할 뿐이고 최종 검사는
@@ -372,8 +387,18 @@ const register = async () => {
               하나 이상 추가해 주세요. 운영 기간 안에서 서로 겹치지 않아야 해요.
             </p>
           </div>
+          <HostSlotGenerator
+            v-model:made-count="madeCount"
+            :start-date="startDate ?? ''"
+            :end-date="endDate ?? ''"
+            :filled-count="filledCount"
+            :disabled="busy"
+            @generate="replaceRows"
+          />
+          <!-- 행이 많으면 이 안에서 스크롤한다. "등록하기"가 너무 멀어지지 않게 -->
           <HostTimeSlotRows
             v-if="form.timeSlots.length > 0"
+            class="max-h-[min(520px,70vh)] overflow-y-auto"
             :rows="form.timeSlots"
             :errors="rowErrors"
             :date-range="slotDateRange"
