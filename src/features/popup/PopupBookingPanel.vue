@@ -2,19 +2,14 @@
 import { computed } from 'vue';
 import { ERROR_CODES } from '@/shared/api/errors.js';
 import { formatCountdown, formatDateTime, formatTime } from '@/shared/time/kst.js';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/shadcn/card/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import TicketPart from '@/shared/ui/TicketPart.vue';
+import TicketSlip from '@/shared/ui/TicketSlip.vue';
 import { isBookingOpen } from './popupStatus.js';
 
-// 팝업 상세의 오른쪽 상자 (docs/02-screens.md FN-04의 버튼 표, FN-05).
+// 팝업 상세의 오른쪽 번호표 (docs/02-screens.md FN-04의 버튼 표, FN-05).
 // 시안 PopupDetail(오픈 전), PopupDetailGuest(로그인 안 함), PopupDetailOpen(줄 서기),
 // PopupDetailIssuing(번호표 발급 중), PopupDetailFailing(30초 넘게 실패), PopupDetailReserved.
 // 판단 순서: 이미 예약함 → 오픈 전 → 오픈 뒤. 오픈 여부는 서버 시각으로만 정하고, 캐시된 status
@@ -82,8 +77,11 @@ const remaining = computed(() => {
 
 const EXPIRED_MESSAGE = ERROR_CODES.ENTRY_EXPIRED.message;
 
-const TITLE_CLASS = 'text-xl font-semibold';
-const CONTENT_CLASS = 'flex flex-col gap-4';
+const HEAD_CLASS = 'flex flex-col gap-2';
+const LABEL_CLASS = 'text-[15px] font-semibold text-muted-foreground';
+const TITLE_CLASS = 'text-[26px] leading-tight font-extrabold tracking-tight';
+const NOTE_CLASS = 'text-[15px] text-muted-foreground';
+const BODY_CLASS = 'flex flex-col gap-4';
 const SMALL_CLASS = 'text-[13px] text-muted-foreground';
 
 const onJoin = () => {
@@ -92,18 +90,17 @@ const onJoin = () => {
 </script>
 
 <template>
-  <Card
-    role="complementary"
-    class="gap-5"
-  >
+  <TicketSlip role="complementary">
     <template v-if="panelState === 'reserved'">
-      <CardHeader>
-        <CardDescription>내 예약</CardDescription>
-        <CardTitle :class="TITLE_CLASS">
+      <TicketPart :class="HEAD_CLASS">
+        <p :class="LABEL_CLASS">
+          내 예약
+        </p>
+        <p :class="TITLE_CLASS">
           이미 예약한 팝업이에요
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+        </p>
+      </TicketPart>
+      <TicketPart :class="BODY_CLASS">
         <ButtonLink
           :to="reservationTo"
           variant="secondary"
@@ -111,21 +108,23 @@ const onJoin = () => {
         >
           내 예약 보기
         </ButtonLink>
-      </CardContent>
+      </TicketPart>
     </template>
 
     <template v-else-if="panelState === 'before-open'">
-      <CardHeader>
-        <CardDescription>예약 오픈까지</CardDescription>
+      <TicketPart :class="HEAD_CLASS">
+        <p :class="LABEL_CLASS">
+          예약 오픈까지
+        </p>
         <!-- 1초마다 바뀌는 숫자라 aria-live를 붙이지 않는다 (05-design 6절) -->
-        <CardTitle class="text-5xl leading-tight font-bold tracking-tight nums">
+        <p class="text-[56px] leading-none font-extrabold tracking-tighter nums">
           {{ remaining }}
-        </CardTitle>
-        <CardDescription>
+        </p>
+        <p :class="NOTE_CLASS">
           {{ formatDateTime(popup.bookingOpensAt) }}에 열려요. 남은 시간은 서버 시각으로 계산해요.
-        </CardDescription>
-      </CardHeader>
-      <CardContent :class="CONTENT_CLASS">
+        </p>
+      </TicketPart>
+      <TicketPart :class="BODY_CLASS">
         <BaseButton
           disabled
           block
@@ -151,20 +150,22 @@ const onJoin = () => {
             로그인
           </ButtonLink>
         </template>
-      </CardContent>
+      </TicketPart>
     </template>
 
     <template v-else>
-      <CardHeader>
-        <CardDescription>예약이 열렸어요</CardDescription>
-        <CardTitle :class="TITLE_CLASS">
+      <TicketPart :class="HEAD_CLASS">
+        <p :class="LABEL_CLASS">
+          예약이 열렸어요
+        </p>
+        <p :class="TITLE_CLASS">
           받은 순서대로 번호표를 드려요
-        </CardTitle>
-        <CardDescription>
+        </p>
+        <p :class="NOTE_CLASS">
           차례가 오면 예약 화면에 들어가요. 5분 안에 시간대를 골라 예약해 주세요.
-        </CardDescription>
-      </CardHeader>
-      <CardContent :class="CONTENT_CLASS">
+        </p>
+      </TicketPart>
+      <TicketPart :class="BODY_CLASS">
         <template v-if="isLoggedIn">
           <NoticeBand
             v-if="expired && !joining"
@@ -209,7 +210,7 @@ const onJoin = () => {
             로그인하면 이 화면으로 돌아와요.
           </p>
         </template>
-      </CardContent>
+      </TicketPart>
     </template>
-  </Card>
+  </TicketSlip>
 </template>

@@ -40,7 +40,7 @@ const selectDate = (date) => {
 
 <template>
   <section class="flex flex-col gap-3.5">
-    <h2 class="text-lg font-semibold">
+    <h2 class="text-xl font-bold tracking-tight">
       방문 시간대
     </h2>
     <ToggleGroup
@@ -56,8 +56,10 @@ const selectDate = (date) => {
         v-for="date in dates"
         :key="date"
         :value="date"
-        class="h-11 px-3.5 text-[15px] data-[state=on]:border-primary data-[state=on]:bg-info-soft
-          data-[state=on]:text-link"
+        class="h-11 border-border bg-card px-4 text-[15px] font-semibold shadow-none
+          hover:border-input hover:bg-card data-[state=on]:border-primary
+          data-[state=on]:bg-info-soft data-[state=on]:text-link
+          data-[state=on]:hover:bg-info-soft data-[state=on]:hover:text-link"
       >
         {{ formatMonthDay(date) }}
       </ToggleGroupItem>
@@ -68,8 +70,8 @@ const selectDate = (date) => {
         :key="timeSlot.slotId"
       >
         <Badge
-          variant="secondary"
-          class="h-10 w-full rounded-md text-sm"
+          variant="outline"
+          class="h-10 w-full rounded-md border-input/60 text-sm font-semibold"
         >
           {{ formatTimeRange(timeSlot.startsAt, timeSlot.endsAt) }}
         </Badge>

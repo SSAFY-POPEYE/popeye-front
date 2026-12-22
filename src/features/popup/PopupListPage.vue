@@ -59,7 +59,7 @@ watch(page, () => {
 <template>
   <div class="flex flex-col gap-7">
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-3xl leading-tight font-bold tracking-tight">
+      <h1 class="page-title">
         팝업
       </h1>
       <p class="text-muted-foreground">
@@ -75,7 +75,7 @@ watch(page, () => {
     <template v-if="data">
       <template v-if="items.length > 0">
         <div
-          class="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5"
+          class="flex flex-col gap-4"
           :aria-busy="isPlaceholderData || undefined"
         >
           <PopupCard
@@ -114,7 +114,7 @@ watch(page, () => {
     />
     <PageSkeleton
       v-else-if="!offlineNotice"
-      kind="cards"
+      kind="tickets"
     />
   </div>
 </template>

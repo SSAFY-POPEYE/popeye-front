@@ -6,6 +6,7 @@ import { getServerTime } from '@/shared/api/endpoints.js';
 import { MY_STATUS, resolveMyStatus } from '@/shared/api/myStatus.js';
 import { useAuthStore } from '@/shared/auth/authStore.js';
 import { loginLocation } from '@/shared/auth/redirect.js';
+import { Card, CardContent } from '@/shared/shadcn/card/index.js';
 import { formatDateTime, formatPeriod } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
@@ -142,7 +143,7 @@ const retry = () => {
 
     <div
       v-if="popup"
-      class="flex flex-wrap items-start gap-10"
+      class="flex flex-wrap items-start gap-8"
     >
       <div class="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
         <div class="flex flex-col items-start gap-3">
@@ -151,16 +152,20 @@ const retry = () => {
             :tone="status.tone"
             :label="status.label"
           />
-          <h1 class="text-3xl leading-tight font-bold tracking-tight">
+          <h1 class="page-title">
             {{ popup.name }}
           </h1>
           <!-- 소개는 글자로만 넣는다. 줄바꿈은 살린다 -->
-          <p class="max-w-[600px] text-base whitespace-pre-line text-muted-foreground">
+          <p class="max-w-[600px] text-[17px] whitespace-pre-line text-muted-foreground">
             {{ popup.description }}
           </p>
         </div>
 
-        <InfoList :rows="infoRows" />
+        <Card class="py-3">
+          <CardContent>
+            <InfoList :rows="infoRows" />
+          </CardContent>
+        </Card>
 
         <PopupVisitSlots
           v-if="hasTimeSlots"
