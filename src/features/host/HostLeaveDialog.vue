@@ -1,5 +1,4 @@
 <script setup>
-import { AlertDialogCancel } from '@/shared/shadcn/alert-dialog/index.js';
 import { Button } from '@/shared/shadcn/button/index.js';
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue';
 
@@ -11,6 +10,7 @@ const emit = defineEmits(['stay', 'leave']);
 
 <template>
   <ConfirmDialog
+    v-slot="{ close }"
     title="작성 중인 내용이 사라져요"
     description="이 화면을 나가면 입력한 내용은 남지 않아요."
     dismissible
@@ -23,11 +23,12 @@ const emit = defineEmits(['stay', 'leave']);
     >
       나가기
     </Button>
-    <AlertDialogCancel
-      variant="default"
+    <Button
+      autofocus
       class="h-11 px-5"
+      @click="close"
     >
       계속 작성하기
-    </AlertDialogCancel>
+    </Button>
   </ConfirmDialog>
 </template>

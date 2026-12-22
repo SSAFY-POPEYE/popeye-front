@@ -1,20 +1,12 @@
 <script setup>
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from '@/shared/shadcn/alert-dialog/index.js';
+import { onMounted, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
 
-// 확인 창의 틀 (shadcn AlertDialog). 부모가 v-if로 띄우고 치운다. 뒤 화면 막기와 초점 가두기는
-// Reka UI가 한다. 처음 초점은 기본 슬롯에 넣은 AlertDialogCancel이 받는다.
-// dismissible이면 Esc와 덮개 바깥을 눌렀을 때 dismiss를 알린다. 아니면 버튼으로만 끝난다.
-// 닫힌 뒤의 초점은 여기서 옮기지 않는다. 부모마다 돌려줄 곳이 다르고, 만료 창이 이어서 뜰 때는
-// 그 창의 초점을 빼앗으면 안 된다.
+// 확인 창의 틀. 모양은 shadcn AlertDialog이고 동작은 브라우저의 <dialog>다. 머리말이 쓰는 창이라 모든 화면이
+// 받으므로 Reka UI를 쓰지 않는다 (docs/plans/2026-12-22-bundle-size.md).
+// 부모가 v-if로 띄우고 치운다. showModal()이 뒤 화면을 막고, autofocus가 있는 버튼에 처음 초점을 둔다.
+// dismissible이면 Esc, 덮개 바깥, 슬롯의 close()로 닫히고 dismiss를 알린다. 초점은 브라우저가 열기 전 자리로
+// 돌려준다. 부모가 바로 치우면 초점을 옮기지 않아, 이어서 뜨는 창(만료 창)의 초점을 빼앗지 않는다.
 const props = defineProps({
   title: {
     type: String,
@@ -47,50 +39,77 @@ const TONES = {
   danger: 'bg-destructive-soft text-destructive',
 };
 
-const dismiss = () => {
-  if (props.dismissible) emit('dismiss');
+const id = useId();
+const dialog = ref(null);
+
+const close = () => {
+  dialog.value.close();
 };
 
-const onOpenChange = (open) => {
-  if (!open) dismiss();
-};
-
-const onEscape = (event) => {
+const onCancel = (event) => {
   if (!props.dismissible) event.preventDefault();
 };
+
+const onClose = () => {
+  if (props.dismissible) {
+    emit('dismiss');
+    return;
+  }
+  // 크롬은 Esc를 두 번 누르면 cancel을 막아도 닫는다. 버튼으로만 끝나는 창은 다시 연다
+  dialog.value?.showModal();
+};
+
+const onBackdropClick = (event) => {
+  if (props.dismissible && event.target === event.currentTarget) close();
+};
+
+onMounted(() => {
+  dialog.value.showModal();
+});
 </script>
 
 <template>
-  <AlertDialog
-    open
-    @update:open="onOpenChange"
+  <dialog
+    ref="dialog"
+    role="alertdialog"
+    :aria-labelledby="`${id}-title`"
+    :aria-describedby="`${id}-description`"
+    class="m-auto w-full max-w-[calc(100%-2rem)] rounded-xl bg-popover text-popover-foreground ring-1
+      ring-foreground/10 outline-none backdrop:bg-black/10 backdrop:backdrop-blur-xs sm:max-w-md"
+    @cancel="onCancel"
+    @close="onClose"
+    @click="onBackdropClick"
   >
-    <AlertDialogContent
-      class="max-w-[calc(100%-2rem)]! sm:max-w-md!"
-      @escape-key-down="onEscape"
-      @pointer-down-outside="dismiss"
-      @close-auto-focus.prevent
-    >
-      <AlertDialogHeader class="sm:grid-cols-[auto_1fr]">
-        <AlertDialogMedia
-          class="size-12 rounded-full"
+    <div class="grid gap-6 p-6">
+      <div
+        class="grid justify-items-center gap-x-6 gap-y-1.5 text-center sm:grid-cols-[auto_1fr]
+          sm:grid-rows-[auto_1fr] sm:items-start sm:justify-items-start sm:text-left"
+      >
+        <div
+          class="mb-2 flex size-12 items-center justify-center rounded-full sm:row-span-2"
           :class="TONES[tone]"
         >
           <AppIcon
             :name="icon"
             :size="24"
           />
-        </AlertDialogMedia>
-        <AlertDialogTitle class="text-xl font-semibold">
+        </div>
+        <h2
+          :id="`${id}-title`"
+          class="text-xl font-semibold"
+        >
           {{ title }}
-        </AlertDialogTitle>
-        <AlertDialogDescription class="text-[15px]">
+        </h2>
+        <p
+          :id="`${id}-description`"
+          class="text-[15px] text-balance text-muted-foreground md:text-pretty"
+        >
           {{ description }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <slot />
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+        </p>
+      </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <slot :close="close" />
+      </div>
+    </div>
+  </dialog>
 </template>
