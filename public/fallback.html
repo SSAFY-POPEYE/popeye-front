@@ -6,7 +6,8 @@
     <title>POP-EYE</title>
     <!--
       화면 파일을 받지 못했을 때의 안내 페이지 (FN-11, docs/06-open-questions.md E-3, F-55).
-      외부 파일 없이 한 장으로 둔다. 색은 src/app/styles.css의 토큰 값, 모양은 Crash 카드(CrashNotice.vue)다.
+      외부 파일 없이 한 장으로 둔다. 색은 src/app/styles.css의 토큰 값, 모양은 대기 화면의 세로 티켓(TicketSlip.vue)이다.
+      글꼴 파일도 받지 않는다. Pretendard가 기기에 없으면 시스템 글꼴로 보인다.
       "새로고침해 주세요"라고 쓰지 않는다. 자동으로 다시 시도하지 않는다.
     -->
     <style>
@@ -16,11 +17,14 @@
 
       body {
         margin: 0;
-        background: #ffffff;
-        color: #16181d;
-        font-family: Inter, 'Noto Sans KR', system-ui, sans-serif;
+        background: #f2f4f6;
+        color: #191f28;
+        font-family: 'Pretendard Variable', Pretendard, system-ui, 'Apple SD Gothic Neo',
+          'Malgun Gothic', sans-serif;
         font-size: 16px;
         line-height: 1.5;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
       }
 
       header {
@@ -29,10 +33,9 @@
         gap: 8px;
         min-height: 64px;
         padding: 8px 32px;
-        border-bottom: 1px solid #e4e7ec;
         font-size: 20px;
         font-weight: 800;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
       }
 
       main {
@@ -41,55 +44,92 @@
         padding: 40px 24px 72px;
       }
 
+      /* 홈을 mask로 파면 border도 잘리므로, 부모에서 그림자를 네 방향으로 1px씩 드리워 테두리를 만든다 */
       section {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-        max-width: 720px;
+        max-width: 520px;
         margin: 0 auto;
-        padding: 72px 24px;
-        border: 1px solid #e4e7ec;
-        border-radius: 16px;
         text-align: center;
+        filter: drop-shadow(1px 0 0 #b8c1cc) drop-shadow(-1px 0 0 #b8c1cc)
+          drop-shadow(0 1px 0 #b8c1cc) drop-shadow(0 -1px 0 #b8c1cc)
+          drop-shadow(0 4px 10px rgb(25 31 40 / 0.05));
+      }
+
+      .part {
+        background: #ffffff;
+      }
+
+      .notice {
+        padding: 48px 32px 36px;
+        border-radius: 20px 20px 0 0;
+        -webkit-mask: radial-gradient(circle 12px at 0 100%, #0000 97%, #000),
+          radial-gradient(circle 12px at 100% 100%, #0000 97%, #000);
+        -webkit-mask-composite: source-in;
+        mask: radial-gradient(circle 12px at 0 100%, #0000 97%, #000),
+          radial-gradient(circle 12px at 100% 100%, #0000 97%, #000);
+        mask-composite: intersect;
+      }
+
+      .action {
+        position: relative;
+        margin-top: -1px;
+        padding: 28px 32px;
+        border-radius: 0 0 20px 20px;
+        -webkit-mask: radial-gradient(circle 12px at 0 0, #0000 97%, #000),
+          radial-gradient(circle 12px at 100% 0, #0000 97%, #000);
+        -webkit-mask-composite: source-in;
+        mask: radial-gradient(circle 12px at 0 0, #0000 97%, #000),
+          radial-gradient(circle 12px at 100% 0, #0000 97%, #000);
+        mask-composite: intersect;
+      }
+
+      /* 뜯는 점선 */
+      .action::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 20px;
+        left: 20px;
+        border-top: 2px dashed #b8c1cc;
       }
 
       .icon {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
         width: 56px;
         height: 56px;
         border-radius: 50%;
-        background: #f1f3f6;
-        color: #3d434e;
+        background: #e8f3ff;
+        color: #1b64da;
       }
 
       h1 {
-        margin: 0;
-        font-size: 22px;
-        font-weight: 700;
-        line-height: 1.35;
-        letter-spacing: -0.01em;
+        margin: 20px 0 0;
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.3;
+        letter-spacing: -0.035em;
       }
 
       p {
-        max-width: 420px;
-        margin: 0;
-        color: #3d434e;
-        font-size: 15px;
+        margin: 10px 0 0;
+        color: #4e5968;
+      }
+
+      .line {
+        display: block;
       }
 
       button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 6px;
+        width: 100%;
         min-height: 52px;
-        margin-top: 8px;
         padding: 0 24px;
-        border: 1px solid #3182f6;
-        border-radius: 10px;
+        border: 0;
+        border-radius: 11px;
         background: #3182f6;
         color: #ffffff;
         font: inherit;
@@ -103,41 +143,62 @@
       }
 
       button:disabled {
-        border-color: #e9ecf1;
-        background: #e9ecf1;
-        color: #16181d;
+        background: #e5e8eb;
+        color: #191f28;
         cursor: progress;
+      }
+
+      @media (max-width: 639px) {
+        header {
+          padding: 8px 16px;
+        }
+
+        .notice {
+          padding: 40px 24px 32px;
+        }
+
+        .action {
+          padding: 24px;
+        }
       }
     </style>
   </head>
   <body>
     <header>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="11" fill="#16181d" />
-        <circle cx="15.5" cy="9.5" r="4" fill="#ffffff" />
+        <circle cx="12" cy="12" r="11" fill="#191f28" />
+        <circle cx="15.5" cy="9.5" r="4" fill="#f2f4f6" />
       </svg>
       <span>POP-EYE</span>
     </header>
     <main>
       <section role="alert">
-        <span class="icon">
-          <svg
-            aria-hidden="true"
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />
-          </svg>
-        </span>
-        <h1>화면을 불러오지 못했어요</h1>
-        <p>번호와 예약은 그대로예요. 잠시 뒤 다시 불러와 주세요.</p>
-        <button id="reload" type="button">다시 불러오기</button>
+        <div class="part notice">
+          <span class="icon">
+            <svg
+              aria-hidden="true"
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+          </span>
+          <h1>화면을 불러오지 못했어요</h1>
+          <p>
+            <span class="line">번호와 예약은 그대로예요.</span>
+            <span class="line">잠시 뒤 다시 불러와 주세요.</span>
+          </p>
+        </div>
+        <div class="part action">
+          <button id="reload" type="button">다시 불러오기</button>
+        </div>
       </section>
     </main>
     <script>
