@@ -1,7 +1,7 @@
 # shadcn-vue 전면 적용 실험 계획
 
 - 작성일: 2026-12-22
-- 상태: 구현 완료, 채택 여부 미정
+- 상태: 완료. `dev`와 거의 같아 보여 이 모양은 채택하지 않고, 이어서 만든 티켓 디자인(`docs/plans/2026-12-22-shadcn-redesign.md`)을 채택했다 (2026-12-22 서산). 브랜치는 비교용으로 남겨 뒀다
 - 브랜치: `feat-shadcn-trial` (최신 `dev` `fcd3001`에서 분기). 채택을 정하기 전에는 `dev`에 합치지 않는다
 - 관련 문서: `docs/05-design.md`, `docs/02-screens.md`, `docs/04-resilience.md` 14절
 
