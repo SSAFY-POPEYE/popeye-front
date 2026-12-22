@@ -3,6 +3,7 @@
 #
 # 번호, 단계, 시작 시각을 묻고 자기 몫만 이 PC로 복사한 뒤 단계를 차례로 실행한다.
 # 다른 PC와 통신하지 않는다. 서버 시각에 맞춰 같은 순간에 시작한다.
+# 끝나면 결과를 압축 파일 하나로 만들고, 이 PC에 받은 시험 파일과 토큰을 지운다.
 #
 # 이 파일은 UTF-8 BOM으로 저장한다. BOM이 없으면 PowerShell 5.1에서 한글이 깨져 실행되지 않는다.
 
@@ -22,6 +23,8 @@ $MemoryLimit = 90
 $MaxAsk = 50
 
 $Source = $PSScriptRoot
+# 보낸 파일의 목록 (plan.mjs). 받은 폴더에만 있다. 없으면 서산 PC의 원본 폴더이니 지우지 않는다
+$ListPath = "$Source\files.txt"
 $script:Blocked = $false
 
 # 예상하지 못한 오류. 영어로 된 긴 내용 대신 한 줄로 알리고 멈춘다
@@ -128,7 +131,7 @@ function Wait-Until([long]$TargetMs, [long]$OffsetMs, [string]$Text) {
 
 # --- 준비 ---
 
-# USB에서 이 PC의 몫만 복사한다. 다른 PC의 토큰은 가져오지 않는다. 이전 결과는 남긴다
+# 받은 폴더에서 이 PC의 몫만 복사한다. 다른 PC의 토큰은 가져오지 않는다. 이전 결과는 남긴다
 function Copy-MyShare([int]$Pc) {
     New-Item -ItemType Directory -Force "$Local\data", "$Local\bin" | Out-Null
     Copy-Item "$Source\bin\k6.exe" "$Local\bin\k6.exe" -Force
@@ -319,43 +322,87 @@ function Start-Stages($Plan, [int]$Pc, [long]$OffsetMs) {
 
 # --- 마무리 ---
 
-# USB를 뺐다 꽂으면 드라이브 글자가 바뀔 수 있다. 같은 준비 파일이 있는 곳을 찾는다
-function Find-Usb($Plan) {
-    $relative = Split-Path $Source -NoQualifier
-    $candidates = @($Source) + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name):$relative" })
-    foreach ($path in $candidates) {
-        $planPath = "$path\data\plan.json"
-        if ((Test-Path $planPath) -and (Get-Content $planPath -Raw -Encoding UTF8 | ConvertFrom-Json).id -eq $Plan.id) { return $path }
-    }
-    $null
+# 결과를 다운로드 폴더에 압축 파일 하나로 만든다. 다 담긴 것을 확인하고 경로를 돌려준다. 결과가 없으면 $null
+function New-ResultZip($Plan, [int]$Pc) {
+    $root = "$Local\results"
+    if (-not (Test-Path "$root\$($Plan.id)")) { return $null }
+    $files = @(Get-ChildItem "$root\$($Plan.id)" -Recurse -File | ForEach-Object {
+        [pscustomobject]@{ Path = $_.FullName; Length = $_.Length; Name = $_.FullName.Substring($root.Length + 1) -replace '\\', '/' }
+    })
+    if ($files.Count -eq 0) { return $null }
+
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $folder = "$env:USERPROFILE\Downloads"
+    if (-not (Test-Path $folder)) { $folder = $env:USERPROFILE }
+    $zipPath = "$folder\result-$($Plan.id)-pc-$Pc.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath }
+    $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
+    try { foreach ($file in $files) { $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.Path, $file.Name) } }
+    finally { $zip.Dispose() }
+
+    $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    try { $missing = @($files | Where-Object { $entry = $zip.GetEntry($_.Name); -not $entry -or $entry.Length -ne $_.Length }) }
+    finally { $zip.Dispose() }
+    if ($missing.Count) { throw "결과 파일 $($missing.Count)개가 압축 파일에 담기지 않았다. 아무것도 지우지 않았다" }
+    $zipPath
 }
 
-# 결과를 USB에 담고, 다 담긴 것을 확인한 뒤 이 PC의 파일과 토큰을 지운다. 끝나면 $true
-function Save-ToUsb($Plan) {
-    $null = Read-Host 'USB를 꽂고 Enter를 누른다'
-    $usb = Find-Usb $Plan
-    if (-not $usb) {
-        Write-Host '준비할 때 쓴 loadtest 폴더가 있는 USB를 찾지 못했다.' -ForegroundColor Yellow
-        return $false
+function Remove-EmptyFolder([string]$Path) {
+    if ((Test-Path -LiteralPath $Path) -and -not (Get-ChildItem -LiteralPath $Path -Force)) { Remove-Item -LiteralPath $Path }
+}
+
+# 받은 폴더에서 목록에 적힌 파일만 지운다. 압축을 다운로드 폴더에 바로 풀었어도 다른 파일은 그대로 둔다
+function Remove-ReceivedFiles($Plan) {
+    $files = @(Get-Content -LiteralPath $ListPath | Where-Object { $_ -and $_ -notmatch '\.\.|:' })
+    $folders = @{}
+    foreach ($file in $files) {
+        Remove-Item -LiteralPath "$Source\$file" -Force -ErrorAction SilentlyContinue
+        $parent = Split-Path $file
+        while ($parent) { $folders[$parent] = $true; $parent = Split-Path $parent }
     }
-    $from = "$Local\results\$($Plan.id)"
-    if (Test-Path $from) {
-        $to = "$usb\results\$($Plan.id)"
-        New-Item -ItemType Directory -Force $to | Out-Null
-        Copy-Item "$from\*" $to -Recurse -Force
-        $missing = @(Get-ChildItem $from -Recurse -File | Where-Object {
-            $copied = Get-Item ($to + $_.FullName.Substring($from.Length)) -ErrorAction SilentlyContinue
-            -not $copied -or $copied.Length -ne $_.Length
-        })
-        if ($missing.Count) {
-            Write-Host "파일 $($missing.Count)개가 USB에 담기지 않았다. 지우지 않았다." -ForegroundColor Red
-            return $false
+    $left = @($files | Where-Object { Test-Path -LiteralPath "$Source\$_" })
+    if ($left.Count) { return $left | ForEach-Object { "$Source\$_" } }
+    Remove-Item -LiteralPath $ListPath
+    $folders.Keys | Sort-Object Length -Descending | ForEach-Object { Remove-EmptyFolder "$Source\$_" }
+
+    # 받은 압축 파일. 이름에 이 준비의 id가 있는 것만 지운다. 두 번 받으면 (1)이 붙는다
+    $outer = Split-Path $Source
+    $places = @($Source, $outer, (Split-Path $outer), "$env:USERPROFILE\Downloads") | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+    $zips = @($places | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Filter "loadtest-$($Plan.id)*.zip" } | Where-Object Name -match "^loadtest-$($Plan.id)( ?\(\d+\))?\.zip$")
+    $zips | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    Remove-EmptyFolder $Source
+    if ((Split-Path $outer -Leaf) -like "loadtest-$($Plan.id)*") { Remove-EmptyFolder $outer }
+    $zips | Where-Object { Test-Path -LiteralPath $_.FullName } | ForEach-Object { $_.FullName }
+}
+
+# 결과 파일을 만들고, 보냈다고 답하면 이 PC의 시험 파일과 토큰을 지운다. 끝나면 $true
+function Complete-Pc($Plan, [int]$Pc) {
+    $isReceived = Test-Path -LiteralPath $ListPath
+    $zipPath = New-ResultZip $Plan $Pc
+    if ($zipPath) { Write-Host "`n결과 파일: $zipPath" -ForegroundColor Green }
+    else { Write-Host "`n아직 결과가 없다." -ForegroundColor Yellow }
+
+    if ($isReceived) {
+        if ($zipPath) {
+            & explorer.exe "/select,$zipPath"
+            Write-Host '열린 폴더에서 이 파일을 Mattermost로 보낸다. 토큰은 들어 있지 않다.'
         }
+        $question = if ($zipPath) { '보냈으면 1 (시험 파일과 토큰을 지운다), 메뉴로 돌아가려면 2' } else { '지우고 끝내려면 1, 메뉴로 돌아가려면 2' }
+        if ((Read-Integer $question 1 2 $null) -eq 2) { return $false }
     }
+
     Remove-Item $Local -Recurse -Force
-    $parent = Split-Path $Local
-    if (-not (Get-ChildItem $parent)) { Remove-Item $parent }
-    Write-Host '결과를 USB에 담고, 이 PC에 복사했던 파일과 토큰을 지웠다. 창을 닫아도 된다.' -ForegroundColor Green
+    Remove-EmptyFolder (Split-Path $Local)
+    if (-not $isReceived) {
+        Write-Host "이 PC에서 3-result.cmd를 실행하면 결과 파일을 찾아 판정한다.`n$Source\data에는 로그인 토큰이 남아 있다. 시험이 모두 끝나면 지운다."
+        return $true
+    }
+    $left = @(Remove-ReceivedFiles $Plan)
+    if ($left.Count) {
+        Write-Host "지우지 못한 파일이 있다. 로그인 토큰이 들어 있을 수 있으니 직접 지운다.`n  $($left -join "`n  ")" -ForegroundColor Red
+    } else {
+        Write-Host '이 PC의 시험 파일과 토큰을 지웠다. Mattermost에서 로그아웃하고 창을 닫는다.' -ForegroundColor Green
+    }
     $true
 }
 
@@ -363,7 +410,7 @@ function Save-ToUsb($Plan) {
 
 Initialize-Window
 if (-not (Test-Path "$Source\data\plan.json")) {
-    Write-Host '준비가 안 된 폴더다. 서산 PC에서 1-prepare.cmd를 먼저 돌린다.' -ForegroundColor Red
+    Write-Host '준비가 안 된 폴더다. 받은 압축 파일을 풀었는지 확인한다. 서산 PC라면 1-prepare.cmd를 먼저 돌린다.' -ForegroundColor Red
     exit 1
 }
 $plan = Get-Content "$Source\data\plan.json" -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -373,7 +420,7 @@ $pc = Read-Integer "PC 번호 (1~$($plan.pcCount))" 1 $plan.pcCount $null
 $Host.UI.RawUI.WindowTitle = "부하 테스트 $pc 번 PC"
 $Local = "$env:USERPROFILE\popeye-loadtest\pc-$pc"
 Copy-MyShare $pc
-Write-Host "`n이 PC로 복사했다. USB를 빼도 된다. (빼도 이 창은 닫지 않는다)`n" -ForegroundColor Green
+Write-Host ''
 
 $offsetMs = Test-Pc $plan $pc
 Write-Host ''
@@ -381,10 +428,10 @@ if ($script:Blocked) { Write-Host '막힘을 해결한 뒤 다시 실행한다.'
 else { Start-Stages $plan $pc $offsetMs }
 
 while ($true) {
-    Write-Host "`n  1  다시 하기 (단계와 새 시각을 적는다)`n  2  결과를 USB에 담고 끝내기"
+    Write-Host "`n  1  다시 하기 (단계와 새 시각을 적는다)`n  2  결과 파일을 만들고 끝내기"
     $choice = Read-Integer '번호' 1 2 $null
     if ($choice -eq 2) {
-        if (Save-ToUsb $plan) { exit 0 }
+        if (Complete-Pc $plan $pc) { exit 0 }
         continue
     }
     $offsetMs = Test-Pc $plan $pc
