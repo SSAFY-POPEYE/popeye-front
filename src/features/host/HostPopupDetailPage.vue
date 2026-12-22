@@ -2,6 +2,21 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/shadcn/table/index.js';
+import {
   formatDateTime,
   formatMonthDay,
   formatPeriod,
@@ -9,11 +24,13 @@ import {
   kstDateOf,
 } from '@/shared/time/kst.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
-import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
+import InfoList from '@/shared/ui/InfoList.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import PageBreadcrumb from '@/shared/ui/PageBreadcrumb.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
@@ -25,10 +42,6 @@ import { useHostPopup } from './hostQueries.js';
 // 다른 회원의 팝업은 없는 팝업과 같은 404 POPUP_NOT_FOUND다 (03-api API-17).
 
 const SLOT_COLUMNS = ['날짜', '시간대', '정원', '최대 방문 인원'];
-const HEAD_CLASS = 'border-b border-border bg-surface-sub px-4 py-3 text-left text-[13px]'
-  + ' font-semibold whitespace-nowrap text-text-muted';
-const CELL_CLASS = 'border-b border-border p-4 text-[15px] whitespace-nowrap';
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
 
 const route = useRoute();
 const popupId = computed(() => String(route.params.popupId));
@@ -100,17 +113,10 @@ const retry = () => {
 
 <template>
   <div class="flex flex-col gap-7">
-    <RouterLink
-      :to="{ name: 'host-popup-list' }"
-      class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
-        text-text-sub"
-    >
-      <AppIcon
-        name="chevron-left"
-        :size="18"
-      />
-      <span>팝업 관리</span>
-    </RouterLink>
+    <PageBreadcrumb
+      :parent="{ label: '팝업 관리', to: { name: 'host-popup-list' } }"
+      :current="popup?.name"
+    />
 
     <template v-if="popup">
       <div class="flex flex-col items-start gap-3">
@@ -119,85 +125,71 @@ const retry = () => {
           :tone="status.tone"
           :label="status.label"
         />
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+        <h1 class="text-3xl leading-tight font-bold tracking-tight">
           {{ popup.name }}
         </h1>
       </div>
 
-      <div class="flex flex-wrap items-start gap-8">
-        <section class="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
-          <h2 :class="SECTION_TITLE_CLASS">
-            등록한 정보
-          </h2>
-          <dl class="border-b border-border nums">
-            <div
-              v-for="row in infoRows"
-              :key="row.label"
-              class="flex items-start gap-3 border-t border-border py-3.5"
-            >
-              <span class="flex pt-[3px] text-text-muted">
-                <AppIcon
-                  :name="row.icon"
-                  :size="18"
-                />
-              </span>
-              <dt class="w-[124px] flex-none text-[15px] text-text-muted">
-                {{ row.label }}
-              </dt>
-              <!-- 등록한 글은 글자로만 넣는다. 줄바꿈은 살린다 -->
-              <dd class="min-w-0 text-[15px] font-medium whitespace-pre-line">
-                {{ row.value }}
-              </dd>
-            </div>
-          </dl>
-        </section>
+      <div class="flex flex-wrap items-start gap-6">
+        <Card class="min-w-0 flex-[1_1_380px]">
+          <CardHeader>
+            <CardTitle class="text-lg font-semibold">
+              <h2>등록한 정보</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <InfoList :rows="infoRows" />
+          </CardContent>
+        </Card>
 
-        <section class="flex min-w-0 flex-[1_1_460px] flex-col gap-3.5">
-          <h2 :class="SECTION_TITLE_CLASS">
-            시간대별 정원
-          </h2>
-          <div class="overflow-x-auto rounded-card border border-border bg-surface">
-            <table
+        <Card class="min-w-0 flex-[1_1_460px]">
+          <CardHeader>
+            <CardTitle class="text-lg font-semibold">
+              <h2>시간대별 정원</h2>
+            </CardTitle>
+            <CardDescription>
+              정원은 예약 건수예요. 최대 방문 인원은 정원 × (1 + 최대 동반 인원)이에요.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table
               aria-label="시간대별 정원"
-              class="w-full min-w-[420px] border-collapse nums"
+              class="min-w-[420px] nums"
             >
-              <thead>
-                <tr>
-                  <th
+              <TableHeader>
+                <TableRow>
+                  <TableHead
                     v-for="column in SLOT_COLUMNS"
                     :key="column"
                     scope="col"
-                    :class="HEAD_CLASS"
+                    class="text-muted-foreground"
                   >
                     {{ column }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow
                   v-for="row in slotRows"
                   :key="row.slotId"
                 >
-                  <td :class="CELL_CLASS">
+                  <TableCell class="py-3">
                     {{ row.date }}
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="py-3">
                     {{ row.time }}
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="py-3">
                     {{ row.capacity }}
-                  </td>
-                  <td :class="CELL_CLASS">
+                  </TableCell>
+                  <TableCell class="py-3">
                     {{ row.visitors }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="text-sm text-text-muted">
-            정원은 예약 건수예요. 최대 방문 인원은 정원 × (1 + 최대 동반 인원)이에요.
-          </p>
-        </section>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
     </template>
 
@@ -222,6 +214,11 @@ const retry = () => {
       title="팝업 정보를 불러오지 못했어요"
       :retrying="isFetching"
       @retry="retry"
+    />
+
+    <PageSkeleton
+      v-else
+      kind="detail"
     />
   </div>
 </template>

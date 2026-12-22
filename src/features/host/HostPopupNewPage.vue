@@ -14,12 +14,24 @@ import { useAuthStore } from '@/shared/auth/authStore.js';
 import { kstDate } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
+import { Button } from '@/shared/shadcn/button/index.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import { Field, FieldLabel } from '@/shared/shadcn/field/index.js';
+import { Textarea } from '@/shared/shadcn/textarea/index.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
+import DateField from '@/shared/ui/DateField.vue';
 import DateTimeField from '@/shared/ui/DateTimeField.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import PageBreadcrumb from '@/shared/ui/PageBreadcrumb.vue';
 import TextField from '@/shared/ui/TextField.vue';
 import HostLeaveDialog from './HostLeaveDialog.vue';
 import HostSlotGenerator from './HostSlotGenerator.vue';
@@ -51,9 +63,9 @@ const INVALID_NOTICE = Object.freeze({
 });
 
 const ERROR_FIELDS = [...HOST_POPUP_FIELDS, 'timeSlots'];
-const SECTION_CLASS = 'flex flex-col gap-[18px] rounded-card border border-border bg-surface p-7';
-const SECTION_TITLE_CLASS = 'text-xl leading-[1.35] font-bold tracking-[-0.01em]';
-const ROW_CLASS = 'grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
+const SECTION_TITLE_CLASS = 'text-lg font-semibold';
+const SECTION_BODY_CLASS = 'flex flex-col gap-5';
+const ROW_CLASS = 'grid items-start grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-4';
 
 const rowIds = { next: 1 };
 const newRow = () => {
@@ -254,18 +266,11 @@ const register = async () => {
     class="mx-auto flex w-full max-w-[800px] flex-col gap-7"
     :inert="confirmOpen || undefined"
   >
-    <RouterLink
-      :to="{ name: 'host-popup-list' }"
-      class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
-        text-text-sub"
-    >
-      <AppIcon
-        name="chevron-left"
-        :size="18"
-      />
-      <span>팝업 관리</span>
-    </RouterLink>
-    <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+    <PageBreadcrumb
+      :parent="{ label: '팝업 관리', to: { name: 'host-popup-list' } }"
+      current="팝업 등록"
+    />
+    <h1 class="text-3xl leading-tight font-bold tracking-tight">
       팝업 등록
     </h1>
 
@@ -294,146 +299,152 @@ const register = async () => {
         class="m-0 flex min-w-0 flex-col gap-7 border-0 p-0"
         :disabled="busy"
       >
-        <section :class="SECTION_CLASS">
-          <h2 :class="SECTION_TITLE_CLASS">
-            기본 정보
-          </h2>
-          <TextField
-            id="host-name"
-            v-model="form.name"
-            label="이름"
-            :error="errors.name"
-          />
-          <TextField
-            id="host-location"
-            v-model="form.location"
-            label="장소"
-            :error="errors.location"
-          />
-          <div class="flex min-w-0 flex-col gap-1.5">
-            <label
-              for="host-description"
-              class="text-sm font-semibold"
+        <Card>
+          <CardHeader>
+            <CardTitle :class="SECTION_TITLE_CLASS">
+              <h2>기본 정보</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent :class="SECTION_BODY_CLASS">
+            <TextField
+              id="host-name"
+              v-model="form.name"
+              label="이름"
+              :error="errors.name"
+            />
+            <TextField
+              id="host-location"
+              v-model="form.location"
+              label="장소"
+              :error="errors.location"
+            />
+            <Field
+              class="min-w-0 gap-2"
+              :data-invalid="errors.description ? 'true' : undefined"
             >
-              소개
-            </label>
-            <textarea
-              id="host-description"
-              v-model="form.description"
-              rows="3"
-              :aria-invalid="errors.description ? 'true' : undefined"
-              :aria-describedby="errors.description ? 'host-description-error' : undefined"
-              class="min-h-24 w-full min-w-0 resize-y rounded-button border bg-surface px-3.5 py-3
-                text-base leading-normal text-text focus-visible:outline-2
-                focus-visible:-outline-offset-1 focus-visible:outline-primary-text"
-              :class="errors.description ? 'border-danger-border' : 'border-border-strong'"
+              <FieldLabel
+                for="host-description"
+                class="font-semibold text-foreground"
+              >
+                소개
+              </FieldLabel>
+              <Textarea
+                id="host-description"
+                v-model="form.description"
+                rows="3"
+                :aria-invalid="errors.description ? 'true' : undefined"
+                :aria-describedby="errors.description ? 'host-description-error' : undefined"
+                class="min-h-24 px-3 text-foreground"
+              />
+              <FieldError
+                v-if="errors.description"
+                id="host-description-error"
+                :message="errors.description"
+              />
+            </Field>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle :class="SECTION_TITLE_CLASS">
+              <h2>일정과 인원</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent :class="SECTION_BODY_CLASS">
+            <div :class="ROW_CLASS">
+              <DateField
+                id="host-operationStartDate"
+                v-model="form.operationStartDate"
+                label="운영 시작일"
+                :min="today"
+                :error="errors.operationStartDate"
+              />
+              <DateField
+                id="host-operationEndDate"
+                v-model="form.operationEndDate"
+                label="운영 종료일"
+                :min="startDate ?? today"
+                :error="errors.operationEndDate"
+              />
+            </div>
+            <div :class="ROW_CLASS">
+              <DateTimeField
+                id="host-bookingOpensAt"
+                v-model="form.bookingOpensAt"
+                label="예약 오픈 시각"
+                hint="가장 이른 방문 시간대보다 빨라야 해요"
+                :min-date="today"
+                :error="errors.bookingOpensAt"
+              />
+              <TextField
+                id="host-maxCompanions"
+                v-model="form.maxCompanions"
+                label="최대 동반 인원"
+                inputmode="numeric"
+                hint="예약자 한 명이 함께 올 수 있는 인원. 0명도 돼요"
+                :error="errors.maxCompanions"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle :class="SECTION_TITLE_CLASS">
+              <h2>방문 시간대</h2>
+            </CardTitle>
+            <CardDescription>
+              하나 이상 추가해 주세요. 운영 기간 안에서 서로 겹치지 않아야 해요.
+            </CardDescription>
+          </CardHeader>
+          <CardContent :class="SECTION_BODY_CLASS">
+            <HostSlotGenerator
+              v-model:made-count="madeCount"
+              :start-date="startDate ?? ''"
+              :end-date="endDate ?? ''"
+              :filled-count="filledCount"
+              :disabled="busy"
+              @generate="replaceRows"
+            />
+            <!-- 행이 많으면 이 안에서 스크롤한다. "등록하기"가 너무 멀어지지 않게 -->
+            <HostTimeSlotRows
+              v-if="form.timeSlots.length > 0"
+              class="max-h-[min(520px,70vh)] overflow-y-auto"
+              :rows="form.timeSlots"
+              :errors="rowErrors"
+              :date-range="slotDateRange"
+              @update="updateRow"
+              @remove="removeRow"
             />
             <FieldError
-              v-if="errors.description"
-              id="host-description-error"
-              :message="errors.description"
+              v-if="errors.timeSlots"
+              id="host-timeSlots-error"
+              :message="errors.timeSlots"
             />
-          </div>
-        </section>
-
-        <section :class="SECTION_CLASS">
-          <h2 :class="SECTION_TITLE_CLASS">
-            일정과 인원
-          </h2>
-          <div :class="ROW_CLASS">
-            <TextField
-              id="host-operationStartDate"
-              v-model="form.operationStartDate"
-              type="date"
-              label="운영 시작일"
-              :min="today"
-              :error="errors.operationStartDate"
+            <div class="flex">
+              <Button
+                id="host-add-slot"
+                type="button"
+                variant="outline"
+                class="h-11 px-4"
+                :aria-describedby="errors.timeSlots ? 'host-timeSlots-error' : undefined"
+                @click="addRow"
+              >
+                <AppIcon
+                  name="plus"
+                  :size="18"
+                />
+                시간대 추가
+              </Button>
+            </div>
+            <NoticeBand
+              v-if="capacityNotice"
+              :title="capacityNotice.title"
+              :description="capacityNotice.description"
             />
-            <TextField
-              id="host-operationEndDate"
-              v-model="form.operationEndDate"
-              type="date"
-              label="운영 종료일"
-              :min="startDate ?? today"
-              :error="errors.operationEndDate"
-            />
-          </div>
-          <div :class="ROW_CLASS">
-            <DateTimeField
-              id="host-bookingOpensAt"
-              v-model="form.bookingOpensAt"
-              label="예약 오픈 시각"
-              hint="가장 이른 방문 시간대보다 빨라야 해요"
-              :min-date="today"
-              :error="errors.bookingOpensAt"
-            />
-            <TextField
-              id="host-maxCompanions"
-              v-model="form.maxCompanions"
-              label="최대 동반 인원"
-              inputmode="numeric"
-              hint="예약자 한 명이 함께 올 수 있는 인원. 0명도 돼요"
-              :error="errors.maxCompanions"
-            />
-          </div>
-        </section>
-
-        <section :class="SECTION_CLASS">
-          <div class="flex flex-col gap-1">
-            <h2 :class="SECTION_TITLE_CLASS">
-              방문 시간대
-            </h2>
-            <p class="text-sm text-text-sub">
-              하나 이상 추가해 주세요. 운영 기간 안에서 서로 겹치지 않아야 해요.
-            </p>
-          </div>
-          <HostSlotGenerator
-            v-model:made-count="madeCount"
-            :start-date="startDate ?? ''"
-            :end-date="endDate ?? ''"
-            :filled-count="filledCount"
-            :disabled="busy"
-            @generate="replaceRows"
-          />
-          <!-- 행이 많으면 이 안에서 스크롤한다. "등록하기"가 너무 멀어지지 않게 -->
-          <HostTimeSlotRows
-            v-if="form.timeSlots.length > 0"
-            class="max-h-[min(520px,70vh)] overflow-y-auto"
-            :rows="form.timeSlots"
-            :errors="rowErrors"
-            :date-range="slotDateRange"
-            @update="updateRow"
-            @remove="removeRow"
-          />
-          <FieldError
-            v-if="errors.timeSlots"
-            id="host-timeSlots-error"
-            :message="errors.timeSlots"
-          />
-          <div class="flex">
-            <button
-              id="host-add-slot"
-              type="button"
-              class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2
-                rounded-button border border-border-strong bg-surface px-4 text-[15px]
-                font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2
-                focus-visible:outline-primary-text"
-              :aria-describedby="errors.timeSlots ? 'host-timeSlots-error' : undefined"
-              @click="addRow"
-            >
-              <AppIcon
-                name="plus"
-                :size="18"
-              />
-              <span>시간대 추가</span>
-            </button>
-          </div>
-          <NoticeBand
-            v-if="capacityNotice"
-            :title="capacityNotice.title"
-            :description="capacityNotice.description"
-          />
-        </section>
+          </CardContent>
+        </Card>
       </fieldset>
 
       <!-- 보내는 동안과 보낸 뒤의 안내는 누른 버튼 가까이에 둔다 -->
@@ -449,8 +460,7 @@ const register = async () => {
       >
         <RouterLink
           :to="{ name: 'host-popup-list' }"
-          class="self-start text-sm font-semibold text-primary-text underline
-            hover:text-primary-text-hover"
+          class="self-start font-semibold"
         >
           팝업 관리 목록
         </RouterLink>
