@@ -137,7 +137,7 @@ const floatingNotices = computed(() => [
 
     <Card v-if="phase === 'sold-out'">
       <CardHeader class="items-center">
-        <CardTitle class="text-2xl font-bold tracking-tight">
+        <CardTitle class="text-[28px] font-extrabold tracking-tight">
           <h2>매진됐어요</h2>
         </CardTitle>
         <CardDescription class="text-[15px]">
@@ -158,7 +158,7 @@ const floatingNotices = computed(() => [
       <div class="flex min-w-0 flex-[999_1_520px] flex-col gap-5">
         <h1
           v-if="phase === 'choosing' || timeSlots.length > 0"
-          class="text-2xl leading-tight font-bold tracking-tight"
+          class="text-[30px] leading-tight font-extrabold tracking-tight"
         >
           {{ soldOut ? '방문 시간대' : '방문 시간대를 골라 주세요' }}
         </h1>

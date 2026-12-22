@@ -68,7 +68,11 @@ const select = (slotId) => {
   emit('select', slotId);
 };
 
-const ON_CLASS = 'data-[state=on]:border-primary data-[state=on]:bg-info-soft';
+// 고르면 옅은 파랑 바탕에 파란 테두리
+const TILE_CLASS = 'border-border bg-card shadow-none hover:bg-card hover:border-input'
+  + ' data-[state=on]:border-primary data-[state=on]:bg-info-soft data-[state=on]:text-link'
+  + ' data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:hover:border-primary'
+  + ' data-[state=on]:hover:bg-info-soft data-[state=on]:hover:text-link';
 </script>
 
 <template>
@@ -86,10 +90,10 @@ const ON_CLASS = 'data-[state=on]:border-primary data-[state=on]:bg-info-soft';
         v-for="date in dates"
         :key="date"
         :value="date"
-        class="h-15 w-21 flex-col gap-0.5 data-[state=on]:text-link"
-        :class="ON_CLASS"
+        class="h-17 w-23 flex-col gap-0.5 rounded-lg"
+        :class="TILE_CLASS"
       >
-        <span class="text-base font-bold">{{ formatDateButton(date).label }}</span>
+        <span class="text-xl leading-tight font-extrabold tracking-tight">{{ formatDateButton(date).label }}</span>
         <span class="text-[13px]">{{ formatDateButton(date).weekday }}</span>
       </ToggleGroupItem>
     </ToggleGroup>
@@ -108,19 +112,19 @@ const ON_CLASS = 'data-[state=on]:border-primary data-[state=on]:bg-info-soft';
         :key="timeSlot.slotId"
         :value="timeSlot.slotId"
         :disabled="timeSlot.closed || locked"
-        class="h-auto min-h-19 flex-col items-start justify-center gap-1 px-4 py-3 text-left"
-        :class="[ON_CLASS, {
-          'bg-muted text-muted-foreground shadow-none disabled:opacity-100': timeSlot.closed,
+        class="h-auto min-h-22 flex-col items-start justify-center gap-1 rounded-lg px-5 py-4
+          text-left"
+        :class="[TILE_CLASS, {
+          'bg-card/45 text-muted-foreground disabled:opacity-100': timeSlot.closed,
           'disabled:opacity-100': timeSlot.selected,
         }]"
       >
-        <span class="flex w-full items-center justify-between gap-2 text-[17px] font-bold">
+        <span class="flex w-full items-center justify-between gap-2 text-[19px] font-extrabold tracking-tight">
           <span :class="{ 'line-through': timeSlot.closed }">{{ timeSlot.time }}</span>
           <AppIcon
             v-if="timeSlot.selected && !timeSlot.closed"
             name="check"
-            :size="18"
-            class="text-primary"
+            :size="20"
           />
         </span>
         <span
@@ -130,7 +134,10 @@ const ON_CLASS = 'data-[state=on]:border-primary data-[state=on]:bg-info-soft';
         <span
           v-else
           class="text-sm font-medium"
-          :class="timeSlot.low ? 'text-destructive' : 'text-muted-foreground'"
+          :class="{
+            'text-destructive': timeSlot.low && !timeSlot.selected,
+            'text-muted-foreground': !timeSlot.low && !timeSlot.selected,
+          }"
         >남은 자리 {{ timeSlot.remainingCapacity }}</span>
       </ToggleGroupItem>
     </ToggleGroup>

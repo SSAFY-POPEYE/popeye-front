@@ -1,14 +1,7 @@
 <script setup>
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/shared/shadcn/card/index.js';
-import { Separator } from '@/shared/shadcn/separator/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
+import TicketPart from '@/shared/ui/TicketPart.vue';
+import TicketSlip from '@/shared/ui/TicketSlip.vue';
 
 // 예약 요약 카드 (FN-08, 시안 Reserve, ReserveLastMinute, ReserveSubmitting).
 // 인원은 고르지 않고 팝업에 정해진 최대 동반 인원을 안내한다 (B-5).
@@ -51,31 +44,33 @@ const emit = defineEmits(['reserve']);
 </script>
 
 <template>
-  <Card
-    role="complementary"
-    class="gap-5"
-  >
-    <CardHeader v-if="name || location">
-      <CardTitle
+  <TicketSlip role="complementary">
+    <TicketPart
+      v-if="name || location"
+      class="flex flex-col gap-1"
+    >
+      <h2
         v-if="name"
-        class="text-lg font-semibold"
+        class="text-[22px] leading-snug font-extrabold tracking-tight"
       >
-        <h2>{{ name }}</h2>
-      </CardTitle>
-      <CardDescription v-if="location">
+        {{ name }}
+      </h2>
+      <p
+        v-if="location"
+        class="text-[15px] text-muted-foreground"
+      >
         {{ location }}
-      </CardDescription>
-    </CardHeader>
+      </p>
+    </TicketPart>
 
-    <CardContent class="flex flex-col gap-5">
-      <Separator />
+    <TicketPart>
       <dl class="flex flex-col gap-4">
         <div class="flex flex-col gap-1">
-          <dt class="text-[13px] text-muted-foreground">
+          <dt class="text-sm font-semibold text-muted-foreground">
             방문 시간대
           </dt>
           <dd
-            class="text-[17px] font-bold nums"
+            class="text-[22px] leading-snug font-extrabold tracking-tight nums"
             :class="{ 'text-muted-foreground': !visitText }"
           >
             {{ visitText || '시간대를 골라 주세요' }}
@@ -85,7 +80,7 @@ const emit = defineEmits(['reserve']);
           v-if="maxCompanions !== null"
           class="flex flex-col gap-1"
         >
-          <dt class="text-[13px] text-muted-foreground">
+          <dt class="text-sm font-semibold text-muted-foreground">
             동반 인원
           </dt>
           <dd class="text-[15px]">
@@ -93,9 +88,9 @@ const emit = defineEmits(['reserve']);
           </dd>
         </div>
       </dl>
-    </CardContent>
+    </TicketPart>
 
-    <CardFooter>
+    <TicketPart>
       <BaseButton
         block
         :busy="busy"
@@ -105,6 +100,6 @@ const emit = defineEmits(['reserve']);
       >
         예약하기
       </BaseButton>
-    </CardFooter>
-  </Card>
+    </TicketPart>
+  </TicketSlip>
 </template>

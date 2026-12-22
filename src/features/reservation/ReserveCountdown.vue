@@ -2,8 +2,8 @@
 import { computed } from 'vue';
 import { RESERVE_LIMIT_SEC, RESERVE_WARN_SEC } from '@/shared/config.js';
 import { formatMinutesSeconds } from '@/shared/time/kst.js';
-import { Card, CardContent } from '@/shared/shadcn/card/index.js';
 import ProgressBar from '@/shared/ui/ProgressBar.vue';
+import TicketShell from '@/shared/ui/TicketShell.vue';
 
 // 남은 예약 시간 상자 (FN-09, 시안 Reserve, ReserveLastMinute, ReserveExpired).
 // 서버가 준 종료 시각으로 부모가 다시 계산한 값을 받는다. 시작 응답 전이면 5분에 멈춰 둔다.
@@ -44,35 +44,31 @@ const progress = computed(() => (shownMs.value / props.totalMs) * 100);
 </script>
 
 <template>
-  <Card
+  <TicketShell
+    wide
     role="region"
     aria-label="예약 제한 시간"
-    class="py-5"
-    :class="urgent ? 'bg-destructive-soft text-destructive ring-destructive-border' : 'bg-muted/50'"
+    :tone="urgent ? 'danger' : 'open'"
   >
-    <CardContent class="flex flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div class="flex items-baseline gap-3">
-          <span
-            class="text-[15px] font-semibold"
-            :class="{ 'text-muted-foreground': !urgent }"
-          >남은 예약 시간</span>
-          <span class="text-[40px] leading-none font-extrabold tracking-[-0.03em] nums">
-            {{ formatMinutesSeconds(shownMs) }}
-          </span>
-        </div>
-        <p
-          role="status"
-          :class="urgent ? 'font-semibold' : 'text-muted-foreground'"
-        >
-          {{ MESSAGES[state] }}
-        </p>
-      </div>
+    <template #stub>
+      <span class="text-[13px] font-semibold sm:text-[15px]">남은 예약 시간</span>
+      <span class="text-[34px] leading-none font-extrabold tracking-tighter nums sm:text-[56px]">
+        {{ formatMinutesSeconds(shownMs) }}
+      </span>
+    </template>
+    <div class="flex h-full flex-col justify-center gap-4 px-5 py-6 sm:px-8">
+      <p
+        role="status"
+        class="text-[15px] font-semibold sm:text-[17px]"
+        :class="{ 'text-destructive': urgent }"
+      >
+        {{ MESSAGES[state] }}
+      </p>
       <ProgressBar
         :value="progress"
         label="남은 예약 시간"
         :tone="urgent ? 'danger' : 'countdown'"
       />
-    </CardContent>
-  </Card>
+    </div>
+  </TicketShell>
 </template>
