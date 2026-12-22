@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { LOW_SEATS } from '@/shared/config.js';
-import { ToggleGroup, ToggleGroupItem } from '@/shared/shadcn/toggle-group/index.js';
 import { formatDateButton, formatTimeRange, kstDateOf } from '@/shared/time/kst.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 
@@ -57,67 +56,60 @@ const shownSlots = computed(() => (slotsByDate.value[selectedDate.value] ?? []).
   low: timeSlot.remainingCapacity <= LOW_SEATS,
 })));
 
-// 고른 것을 다시 누르면 ToggleGroup이 빈 값을 준다. 고른 날짜와 시간대를 지우지 않는다
 const selectDate = (date) => {
-  if (date) selectedDate.value = date;
+  selectedDate.value = date;
 };
 
-const select = (slotId) => {
-  const timeSlot = shownSlots.value.find((item) => item.slotId === slotId);
-  if (!timeSlot || props.locked || timeSlot.closed) return;
-  emit('select', slotId);
+const select = (timeSlot) => {
+  if (props.locked || timeSlot.closed) return;
+  emit('select', timeSlot.slotId);
 };
 
-// 고르면 옅은 파랑 바탕에 파란 테두리
-const TILE_CLASS = 'border-border bg-card shadow-none hover:bg-card hover:border-input'
-  + ' data-[state=on]:border-primary data-[state=on]:bg-info-soft data-[state=on]:text-link'
-  + ' data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:hover:border-primary'
-  + ' data-[state=on]:hover:bg-info-soft data-[state=on]:hover:text-link';
+// 고르면 옅은 파랑 바탕에 파란 테두리. 다시 눌러도 풀리지 않는다
+const TILE_CLASS = 'rounded-lg border bg-card outline-none hover:not-disabled:border-input'
+  + ' focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary'
+  + ' aria-pressed:bg-info-soft aria-pressed:text-link aria-pressed:ring-1 aria-pressed:ring-primary'
+  + ' disabled:cursor-not-allowed';
 </script>
 
 <template>
   <div class="flex flex-col gap-5">
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      :spacing="2"
-      :model-value="selectedDate"
+    <div
+      role="group"
       aria-label="방문 날짜"
-      class="w-full flex-wrap nums"
-      @update:model-value="selectDate"
+      class="flex flex-wrap gap-2 nums"
     >
-      <ToggleGroupItem
+      <button
         v-for="date in dates"
         :key="date"
-        :value="date"
-        class="h-17 w-23 flex-col gap-0.5 rounded-lg"
+        type="button"
+        :aria-pressed="date === selectedDate"
+        class="flex h-17 w-23 flex-col items-center justify-center gap-0.5 font-medium"
         :class="TILE_CLASS"
+        @click="selectDate(date)"
       >
         <span class="text-xl leading-tight font-extrabold tracking-tight">{{ formatDateButton(date).label }}</span>
         <span class="text-[13px]">{{ formatDateButton(date).weekday }}</span>
-      </ToggleGroupItem>
-    </ToggleGroup>
+      </button>
+    </div>
 
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      :spacing="3"
-      :model-value="selectedSlotId"
+    <div
+      role="group"
       aria-label="방문 시간대"
-      class="grid w-full grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] nums"
-      @update:model-value="select"
+      class="grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] gap-3 nums"
     >
-      <ToggleGroupItem
+      <button
         v-for="timeSlot in shownSlots"
         :key="timeSlot.slotId"
-        :value="timeSlot.slotId"
+        type="button"
+        :aria-pressed="timeSlot.selected"
         :disabled="timeSlot.closed || locked"
-        class="h-auto min-h-22 flex-col items-start justify-center gap-1 rounded-lg px-5 py-4
-          text-left"
+        class="flex min-h-22 flex-col items-start justify-center gap-1 px-5 py-4 text-left"
         :class="[TILE_CLASS, {
-          'bg-card/45 text-muted-foreground disabled:opacity-100': timeSlot.closed,
-          'disabled:opacity-100': timeSlot.selected,
+          'bg-card/45 text-muted-foreground': timeSlot.closed,
+          'disabled:opacity-50': !timeSlot.closed && !timeSlot.selected,
         }]"
+        @click="select(timeSlot)"
       >
         <span class="flex w-full items-center justify-between gap-2 text-[19px] font-extrabold tracking-tight">
           <span :class="{ 'line-through': timeSlot.closed }">{{ timeSlot.time }}</span>
@@ -139,8 +131,8 @@ const TILE_CLASS = 'border-border bg-card shadow-none hover:bg-card hover:border
             'text-muted-foreground': !timeSlot.low && !timeSlot.selected,
           }"
         >남은 자리 {{ timeSlot.remainingCapacity }}</span>
-      </ToggleGroupItem>
-    </ToggleGroup>
+      </button>
+    </div>
 
     <p class="text-sm text-muted-foreground">
       남은 자리는 예약 버튼을 누른 순간 줄어요. 고르는 동안에는 자리를 잡아 두지 않아요.

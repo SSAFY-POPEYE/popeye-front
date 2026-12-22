@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Badge } from '@/shared/shadcn/badge/index.js';
-import { ToggleGroup, ToggleGroupItem } from '@/shared/shadcn/toggle-group/index.js';
 import { formatMonthDay, formatTimeRange, kstDateOf } from '@/shared/time/kst.js';
 
 // 팝업 상세의 방문 시간대 (시안 PopupDetail). 한국 날짜로 묶어 날짜 버튼으로 고르게 한다.
@@ -32,9 +31,8 @@ watch(dates, (next) => {
 
 const selectedSlots = computed(() => slotsByDate.value[selectedDate.value] ?? []);
 
-// 고른 날짜를 다시 누르면 ToggleGroup이 빈 값을 준다. 늘 하루는 골라져 있게 무시한다
 const selectDate = (date) => {
-  if (date) selectedDate.value = date;
+  selectedDate.value = date;
 };
 </script>
 
@@ -43,27 +41,24 @@ const selectDate = (date) => {
     <h2 class="text-xl font-bold tracking-tight">
       방문 시간대
     </h2>
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      :spacing="2"
-      :model-value="selectedDate"
+    <div
+      role="group"
       aria-label="방문 날짜"
-      class="w-full flex-wrap nums"
-      @update:model-value="selectDate"
+      class="flex flex-wrap gap-2 nums"
     >
-      <ToggleGroupItem
+      <button
         v-for="date in dates"
         :key="date"
-        :value="date"
-        class="h-11 border-border bg-card px-4 text-[15px] font-semibold shadow-none
-          hover:border-input hover:bg-card data-[state=on]:border-primary
-          data-[state=on]:bg-info-soft data-[state=on]:text-link
-          data-[state=on]:hover:bg-info-soft data-[state=on]:hover:text-link"
+        type="button"
+        :aria-pressed="date === selectedDate"
+        class="h-11 rounded-md border bg-card px-4 text-[15px] font-semibold outline-none
+          hover:border-input focus-visible:ring-3 focus-visible:ring-ring/50
+          aria-pressed:border-primary aria-pressed:bg-info-soft aria-pressed:text-link"
+        @click="selectDate(date)"
       >
         {{ formatMonthDay(date) }}
-      </ToggleGroupItem>
-    </ToggleGroup>
+      </button>
+    </div>
     <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-2 nums">
       <li
         v-for="timeSlot in selectedSlots"
