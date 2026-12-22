@@ -89,7 +89,7 @@ const SECTION_TITLE_CLASS = 'text-lg font-semibold';
 <template>
   <div class="mx-auto flex w-full max-w-[880px] flex-col gap-7">
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-3xl leading-tight font-bold tracking-tight">
+      <h1 class="page-title">
         마이페이지
       </h1>
       <p
@@ -162,7 +162,7 @@ const SECTION_TITLE_CLASS = 'text-lg font-semibold';
       <Item
         as-child
         variant="outline"
-        class="rounded-xl px-6 py-5"
+        class="rounded-xl border-transparent bg-card px-6 py-5"
       >
         <RouterLink :to="shortcut.to">
           <ItemContent>
