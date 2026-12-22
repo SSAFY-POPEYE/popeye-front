@@ -30,7 +30,7 @@ const TONES = {
     icon: 'info',
   },
   success: {
-    box: 'bg-muted/60 *:[svg]:text-link',
+    box: 'bg-muted *:[svg]:text-link',
     description: 'text-foreground/80',
     icon: 'check',
   },

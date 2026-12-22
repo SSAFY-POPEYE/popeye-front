@@ -70,14 +70,15 @@ const logout = () => {
 
 const NAV_LINK_CLASS = [
   buttonVariants({ variant: 'ghost' }),
-  'h-11 px-3 text-[15px] aria-[current=page]:text-link',
+  'h-11 px-3 text-[15px] text-muted-foreground aria-[current=page]:font-bold'
+    + ' aria-[current=page]:text-foreground',
 ];
 /** 회원에게는 같은 링크가 이름 메뉴에도 있다. 좁은 화면에서는 메뉴만 둔다 */
 const MEMBER_LINK_CLASS = [...NAV_LINK_CLASS, 'max-sm:hidden'];
 </script>
 
 <template>
-  <header class="border-b">
+  <header>
     <div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-8">
       <component
         :is="logo.is"
@@ -104,7 +105,7 @@ const MEMBER_LINK_CLASS = [...NAV_LINK_CLASS, 'max-sm:hidden'];
             cx="15.5"
             cy="9.5"
             r="4"
-            class="fill-background"
+            class="fill-page"
           />
         </svg>
         <span>POP-EYE</span>

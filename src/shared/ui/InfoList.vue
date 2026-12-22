@@ -9,8 +9,8 @@ defineProps({
     type: Array,
     required: true,
   },
-  /** 값을 오른쪽에 붙인다 */
-  spread: {
+  /** 좁은 화면에서 이름 아래에 값을 둔다. 표 안처럼 자리가 좁은 곳에서 쓴다 */
+  stackable: {
     type: Boolean,
     default: false,
   },
@@ -23,6 +23,7 @@ defineProps({
       v-for="row in rows"
       :key="row.label"
       class="flex-nowrap items-start gap-3 rounded-none border-0 border-b border-border px-0 last:border-b-0"
+      :class="{ 'max-sm:flex-col max-sm:gap-0.5 max-sm:py-2.5': stackable }"
     >
       <ItemMedia
         v-if="row.icon"
@@ -39,7 +40,6 @@ defineProps({
       <ItemContent class="min-w-0">
         <dd
           class="font-medium break-words whitespace-pre-line"
-          :class="{ 'text-right': spread }"
         >
           {{ row.value }}
         </dd>

@@ -38,7 +38,7 @@ const STEPS = ['줄 서기', '대기', '예약', '완료'];
       :class="index < STEPS.length - 1 ? 'flex-1' : ''"
     >
       <StepperIndicator
-        class="size-6 flex-none sm:size-7 bg-muted text-xs font-semibold text-muted-foreground
+        class="size-6 flex-none sm:size-7 bg-secondary text-xs font-semibold text-muted-foreground
           group-data-[state=completed]:bg-info-soft group-data-[state=completed]:text-link"
       >
         <CheckIcon

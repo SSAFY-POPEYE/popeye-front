@@ -23,9 +23,9 @@ const props = defineProps({
 });
 
 const TONES = {
-  queue: 'h-2',
-  countdown: 'bg-border *:data-[slot=progress-indicator]:bg-foreground',
-  danger: 'bg-destructive-border *:data-[slot=progress-indicator]:bg-destructive',
+  queue: 'h-6 bg-border',
+  countdown: 'h-4 bg-border',
+  danger: 'h-4 bg-destructive-border *:data-[slot=progress-indicator]:bg-destructive',
 };
 
 const percent = computed(() => Math.round(Math.min(100, Math.max(0, props.value))));
@@ -35,7 +35,7 @@ const percent = computed(() => Math.round(Math.min(100, Math.max(0, props.value)
   <Progress
     :model-value="percent"
     :aria-label="label"
-    class="*:data-[slot=progress-indicator]:duration-500"
+    class="ticks rounded-none *:data-[slot=progress-indicator]:duration-500"
     :class="TONES[tone]"
   />
 </template>
