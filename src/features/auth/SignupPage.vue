@@ -12,7 +12,18 @@ import { ERROR_ACTION, UNKNOWN_ERROR_MESSAGE, resolveError } from '@/shared/api/
 import { isRetryableFor, retryUntilDone } from '@/shared/api/retryPolicy.js';
 import { safeRedirect } from '@/shared/auth/redirect.js';
 import { serverClock } from '@/shared/time/serverClock.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
+import { Field, FieldGroup, FieldTitle } from '@/shared/shadcn/field/index.js';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/shadcn/toggle-group/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
+import DateField from '@/shared/ui/DateField.vue';
 import FieldError from '@/shared/ui/FieldError.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import TextField from '@/shared/ui/TextField.vue';
@@ -95,11 +106,9 @@ const focusField = (field) => {
   document.getElementById(`signup-${field}`)?.focus();
 };
 
-// 고른 성별은 진한 바탕(시안에 없어 날짜 버튼 모양을 따름). 오류가 있으면 빨간 테두리
-const genderClass = (value) => {
-  if (form.gender === value) return 'border-text bg-text text-white';
-  if (errors.gender) return 'border-danger-border bg-surface text-text';
-  return 'border-border-strong bg-surface text-text';
+// 고른 성별을 다시 누르면 ToggleGroup이 빈 값을 준다. 고른 것을 지우지 않는다
+const selectGender = (value) => {
+  if (value) form.gender = value;
 };
 
 // 서버가 처리했는지 알 수 없는 실패. 503은 처리 전에 거절한 것이라 자동으로 다시 보냈다
@@ -196,142 +205,143 @@ const submit = async () => {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[480px]">
-    <form
-      class="flex flex-col gap-6 rounded-card border border-border bg-surface p-9"
-      novalidate
-      @submit.prevent="submit"
-    >
-      <div class="flex flex-col gap-1.5">
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
-          회원가입
-        </h1>
-        <p class="text-[15px] text-text-sub">
-          이메일 인증 없이 바로 가입돼요.
-        </p>
-      </div>
-      <NoticeBand
-        v-if="topNotice"
-        :tone="topNotice.tone"
-        :title="topNotice.title"
-        :description="topNotice.description"
-      />
-      <div class="flex flex-col gap-[18px]">
-        <TextField
-          id="signup-email"
-          v-model="form.email"
-          label="이메일"
-          type="email"
-          placeholder="name@example.com"
-          autocomplete="email"
-          :error="errors.email"
+  <form
+    class="mx-auto w-full max-w-md"
+    novalidate
+    @submit.prevent="submit"
+  >
+    <Card class="py-8">
+      <CardHeader class="px-8">
+        <CardTitle class="text-2xl font-bold tracking-tight">
+          <h1>회원가입</h1>
+        </CardTitle>
+        <CardDescription>이메일 인증 없이 바로 가입돼요.</CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-col gap-6 px-8">
+        <NoticeBand
+          v-if="topNotice"
+          :tone="topNotice.tone"
+          :title="topNotice.title"
+          :description="topNotice.description"
         />
-        <TextField
-          id="signup-password"
-          v-model="form.password"
-          label="비밀번호"
-          type="password"
-          hint="8자 이상, 한글·공백 제외"
-          autocomplete="new-password"
-          :error="errors.password"
-        />
-        <TextField
-          id="signup-name"
-          v-model="form.name"
-          label="이름"
-          autocomplete="name"
-          :error="errors.name"
-        />
-        <TextField
-          id="signup-birthDate"
-          v-model="form.birthDate"
-          type="date"
-          label="생년월일"
-          :max="latestBirthDate"
-          autocomplete="bday"
-          :error="errors.birthDate"
-        />
-        <div
-          role="group"
-          aria-labelledby="signup-gender-label"
-          class="flex flex-col gap-1.5"
-        >
-          <span
-            id="signup-gender-label"
-            class="text-sm font-semibold"
-          >
-            성별
-          </span>
-          <div class="grid grid-cols-3 gap-2">
-            <button
-              v-for="(option, index) in GENDER_OPTIONS"
-              :id="index === 0 ? 'signup-gender' : undefined"
-              :key="option.value"
-              type="button"
-              :aria-pressed="form.gender === option.value"
-              :aria-describedby="errors.gender ? 'signup-gender-error' : undefined"
-              class="h-12 cursor-pointer rounded-button border text-[15px] font-medium
-                focus-visible:outline-2 focus-visible:outline-offset-2
-                focus-visible:outline-primary-text"
-              :class="genderClass(option.value)"
-              @click="form.gender = option.value"
-            >
-              {{ option.label }}
-            </button>
-          </div>
-          <FieldError
-            v-if="errors.gender"
-            id="signup-gender-error"
-            :message="errors.gender"
+        <FieldGroup class="gap-5">
+          <TextField
+            id="signup-email"
+            v-model="form.email"
+            label="이메일"
+            type="email"
+            placeholder="name@example.com"
+            autocomplete="email"
+            :error="errors.email"
           />
-        </div>
-        <TextField
-          id="signup-phone"
-          v-model="form.phone"
-          label="전화번호"
-          type="tel"
-          placeholder="01012345678"
-          hint="숫자만 10~11자리"
-          autocomplete="tel"
-          inputmode="numeric"
-          :error="errors.phone"
-        />
-      </div>
-      <NoticeBand
-        v-if="showUncertain"
-        tone="info"
-        :title="UNCERTAIN_MESSAGE"
-      >
-        <RouterLink
-          :to="uncertainLoginLink"
-          class="mt-1 self-start text-sm font-semibold text-primary-text
-            hover:text-primary-text-hover"
+          <TextField
+            id="signup-password"
+            v-model="form.password"
+            label="비밀번호"
+            type="password"
+            hint="8자 이상, 한글·공백 제외"
+            autocomplete="new-password"
+            :error="errors.password"
+          />
+          <TextField
+            id="signup-name"
+            v-model="form.name"
+            label="이름"
+            autocomplete="name"
+            :error="errors.name"
+          />
+          <DateField
+            id="signup-birthDate"
+            v-model="form.birthDate"
+            label="생년월일"
+            :max="latestBirthDate"
+            :error="errors.birthDate"
+          />
+          <Field
+            aria-labelledby="signup-gender-label"
+            class="gap-2"
+          >
+            <FieldTitle
+              id="signup-gender-label"
+              class="leading-snug font-semibold"
+            >
+              성별
+            </FieldTitle>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              orientation="horizontal"
+              :model-value="form.gender"
+              aria-labelledby="signup-gender-label"
+              :aria-describedby="errors.gender ? 'signup-gender-error' : undefined"
+              class="w-full"
+              @update:model-value="selectGender"
+            >
+              <ToggleGroupItem
+                v-for="(option, index) in GENDER_OPTIONS"
+                :id="index === 0 ? 'signup-gender' : undefined"
+                :key="option.value"
+                :value="option.value"
+                :aria-invalid="errors.gender ? 'true' : undefined"
+                class="h-11 flex-1 text-[15px] data-[state=on]:bg-info-soft
+                  data-[state=on]:font-semibold data-[state=on]:text-link"
+              >
+                {{ option.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <FieldError
+              v-if="errors.gender"
+              id="signup-gender-error"
+              :message="errors.gender"
+            />
+          </Field>
+          <TextField
+            id="signup-phone"
+            v-model="form.phone"
+            label="전화번호"
+            type="tel"
+            placeholder="01012345678"
+            hint="숫자만 10~11자리"
+            autocomplete="tel"
+            inputmode="numeric"
+            :error="errors.phone"
+          />
+        </FieldGroup>
+        <NoticeBand
+          v-if="showUncertain"
+          tone="info"
+          :title="UNCERTAIN_MESSAGE"
         >
-          로그인
-        </RouterLink>
-      </NoticeBand>
-      <NoticeBand
-        v-if="failureMessage"
-        tone="error"
-        :title="failureMessage"
-      />
-      <BaseButton
-        type="submit"
-        block
-        :busy="busy"
-        busy-text="가입하고 있어요"
-      >
-        가입하기
-      </BaseButton>
-      <p class="text-center text-[15px] text-text-sub">
+          <RouterLink
+            :to="uncertainLoginLink"
+            class="self-start font-semibold"
+          >
+            로그인
+          </RouterLink>
+        </NoticeBand>
+        <NoticeBand
+          v-if="failureMessage"
+          tone="error"
+          :title="failureMessage"
+        />
+        <BaseButton
+          type="submit"
+          block
+          :busy="busy"
+          busy-text="가입하고 있어요"
+        >
+          가입하기
+        </BaseButton>
+      </CardContent>
+      <CardFooter class="justify-center gap-1.5 px-8 text-muted-foreground">
         이미 가입했나요?
         <RouterLink
           :to="loginLink"
-          class="font-semibold text-primary-text hover:text-primary-text-hover"
+          class="font-semibold text-link underline-offset-4 hover:underline"
         >
           로그인
         </RouterLink>
-      </p>
-    </form>
-  </div>
+      </CardFooter>
+    </Card>
+  </form>
 </template>
