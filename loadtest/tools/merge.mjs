@@ -1,0 +1,288 @@
+/* global console */
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+// 모든 PC의 results/<실행 이름>/pc-N 폴더를 모은 뒤 조정 PC에서 돌린다.
+// 판정: 무효(부하를 제대로 내지 못함) → 실패 → 통과. 통과가 아니면 종료 코드 1.
+//
+// node loadtest/tools/merge.mjs <실행 이름>
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** 첫 줄 서기의 p99 기준 (docs/07-plan.md 5절) */
+const FIRST_P99_LIMIT_MS = 1_000;
+/** 첫 요청이 계획보다 이만큼 늦으면 발생기가 모자란 것이다 */
+const LATE_LIMIT_MS = 1_000;
+const CPU_LIMIT = 80;
+const MEMORY_LIMIT = 90;
+/** 폴링 성공률 기준 (가정, docs/06-open-questions.md D-9) */
+const POLL_OK_LIMIT = 0.999;
+
+const API_NAMES = {
+  '06': '내 상태',
+  '07': '줄 서기',
+  '08': '대기 현황',
+  '09': '입장',
+  10: '제한 시간 시작',
+  11: '시간대 조회',
+  12: '예약',
+  13: '예약 상세',
+};
+
+/** 응답을 받지 못한 이유. k6의 error_code (https://grafana.com/docs/k6/latest/javascript-api/error-codes/) */
+const NO_RESPONSE_REASONS = {
+  1050: '시간 초과',
+  1101: 'DNS에서 주소를 찾지 못함',
+  1211: '연결 시간 초과',
+  1212: '연결 거부',
+  1220: '연결 끊김',
+};
+const describeNoResponse = (err) => `${NO_RESPONSE_REASONS[err] ?? '응답 없음'}(${err})`;
+
+const percentile = (values, ratio) => {
+  if (values.length === 0) return null;
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)];
+};
+
+const maxOf = (values) => values.reduce((max, value) => Math.max(max, value), 0);
+const sumOf = (values) => values.reduce((sum, value) => sum + value, 0);
+const countRepeated = (values) => values.length - new Set(values).size;
+const countBy = (values) => values.reduce(
+  (counts, value) => counts.set(value, (counts.get(value) ?? 0) + 1),
+  new Map(),
+);
+const describe = (counts) => [...counts].map(([name, count]) => `${name} ${count}건`).join(', ');
+
+const readLines = (path) => {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line));
+};
+
+/** monitor.csv: 서버 기준 시각(ms), CPU %, 메모리 %, k6 메모리(MB). 시작 시각부터만 본다 */
+const readMonitor = (path, startMs) => {
+  return readFileSync(path, 'utf8')
+    .split(/\r?\n/)
+    .slice(1)
+    .filter(Boolean)
+    .map((line) => line.split(',').map(Number))
+    .filter(([at]) => at >= startMs)
+    .map(([, cpu, memory, k6Mb]) => ({ cpu, memory, k6Mb }));
+};
+
+const readPc = (run, plan, index) => {
+  const directory = join(ROOT, 'results', run, `pc-${index}`);
+  const files = ['users.jsonl', 'summary.json', 'monitor.csv'];
+  const missing = files.filter((file) => !existsSync(join(directory, file)));
+  if (missing.length > 0) return { index, missing };
+  const lines = readLines(join(directory, 'users.jsonl'));
+  return {
+    index,
+    missing,
+    firsts: lines.filter((line) => line.t !== undefined),
+    ends: lines.filter((line) => line.e !== undefined),
+    summary: JSON.parse(readFileSync(join(directory, 'summary.json'), 'utf8')),
+    monitor: readMonitor(join(directory, 'monitor.csv'), plan.startMs),
+  };
+};
+
+const countMetric = (pcs, name) => sumOf(pcs.map(({ summary }) => summary[name]?.count ?? 0));
+
+const judge = (plan, pcs) => {
+  const complete = pcs.filter(({ missing }) => missing.length === 0);
+  const firsts = complete.flatMap((pc) => pc.firsts);
+  const ends = complete.flatMap((pc) => pc.ends);
+  const reserved = ends.filter(({ end }) => end === 'RESERVED');
+
+  const firstP99 = percentile(firsts.map(({ ms }) => ms), 0.99);
+  const maxLate = maxOf(firsts.map(({ late }) => late));
+  const numbers = firsts.filter(({ number }) => number !== null).map(({ number }) => number);
+  const badFirsts = firsts.filter(({ status }) => status !== 201);
+  const pollPasses = sumOf(complete.map(({ summary }) => summary.lt_poll_ok?.passes ?? 0));
+  const pollFails = sumOf(complete.map(({ summary }) => summary.lt_poll_ok?.fails ?? 0));
+  const pollRate = pollPasses / Math.max(1, pollPasses + pollFails);
+  const slotCounts = countBy(reserved.filter(({ slotId }) => slotId).map(({ slotId }) => slotId));
+
+  const invalid = [
+    ...pcs.filter(({ missing }) => missing.length > 0)
+      .map(({ index, missing }) => `PC ${index}의 결과가 없다 (${missing.join(', ')})`),
+    ...complete.filter(({ monitor }) => monitor.length === 0)
+      .map(({ index }) => `PC ${index}의 CPU·메모리 기록이 비어 있다`),
+    ...complete.filter(({ monitor }) => maxOf(monitor.map(({ cpu }) => cpu)) >= CPU_LIMIT)
+      .map(({ index }) => `PC ${index}의 CPU가 ${CPU_LIMIT}%를 넘었다`),
+    ...complete.filter(({ monitor }) => maxOf(monitor.map(({ memory }) => memory)) >= MEMORY_LIMIT)
+      .map(({ index }) => `PC ${index}의 메모리가 ${MEMORY_LIMIT}%를 넘었다`),
+    ...(firsts.length === plan.total ? [] : [
+      `첫 줄 서기가 ${firsts.length}건이다 (계획 ${plan.total}건)`,
+    ]),
+    ...(maxLate <= LATE_LIMIT_MS ? [] : [`첫 요청이 최대 ${maxLate}ms 늦게 나갔다`]),
+    ...(countRepeated(firsts.map(({ t }) => t)) === 0 ? [] : ['같은 순번이 두 번 나왔다']),
+  ];
+
+  // 결과가 하나도 없으면 무효만 알린다
+  const failed = firsts.length === 0 ? [] : [
+    ...(badFirsts.length === 0 ? [] : [
+      `첫 줄 서기 실패 ${badFirsts.length}건 (${describe(countBy(
+        badFirsts.map(({ status, code, err }) => code ?? (status || describeNoResponse(err))),
+      ))})`,
+    ]),
+    ...(firstP99 < FIRST_P99_LIMIT_MS ? [] : [
+      `첫 줄 서기 p99가 ${firstP99}ms다 (기준 ${FIRST_P99_LIMIT_MS}ms 미만)`,
+    ]),
+    ...(countRepeated(numbers) === 0 ? [] : [`중복 번호 ${countRepeated(numbers)}건`]),
+    ...(reserved.length === plan.total ? [] : [
+      `확정 예약이 ${reserved.length}건이다 (인원 ${plan.total}명)`,
+    ]),
+    ...(countRepeated(reserved.map(({ reservationId }) => reservationId)) === 0 ? [] : [
+      '같은 예약 ID가 두 사람에게 나왔다',
+    ]),
+    ...([...slotCounts].every(([, count]) => count <= plan.slotCapacity) ? [] : [
+      `정원 ${plan.slotCapacity}명을 넘은 시간대가 있다`,
+    ]),
+    ...(sumOf(ends.map(({ soldOutCount }) => soldOutCount)) === 0 ? [] : [
+      `마감 응답 ${sumOf(ends.map(({ soldOutCount }) => soldOutCount))}건 (정원이 남아야 한다)`,
+    ]),
+    ...(pollRate >= POLL_OK_LIMIT ? [] : [
+      `폴링 성공률이 ${(pollRate * 100).toFixed(2)}%다 (기준 ${POLL_OK_LIMIT * 100}%)`,
+    ]),
+  ];
+
+  return {
+    complete,
+    firsts,
+    ends,
+    reserved,
+    firstP99,
+    maxLate,
+    pollRate,
+    polls: pollPasses + pollFails,
+    slotCounts,
+    invalid,
+    failed,
+  };
+};
+
+const formatMs = (value) => (value === null ? '-' : `${Math.round(value).toLocaleString()}ms`);
+
+/** PC마다 구한 p99의 범위. 전체 p99는 이 사이에 있다 */
+const apiRow = (complete, [number, name]) => {
+  const values = complete.map(({ summary }) => summary[`lt_ms_api${number}`]).filter(Boolean);
+  if (values.length === 0) return null;
+  const range = (stat) => {
+    const list = values.map((value) => value[stat]);
+    const [min, max] = [Math.min(...list), Math.max(...list)];
+    return min === max ? formatMs(min) : `${formatMs(min)}~${formatMs(max)}`;
+  };
+  const count = sumOf(values.map((value) => value.count));
+  return `| API-${number} ${name} | ${count.toLocaleString()} | ${range('med')} | ${range('p(99)')} | ${
+    formatMs(maxOf(values.map(({ max }) => max)))} |`;
+};
+
+const buildReport = (plan, result) => {
+  const {
+    complete,
+    firsts,
+    ends,
+    reserved,
+  } = result;
+  const verdictOf = () => {
+    if (result.invalid.length > 0) return '무효';
+    return result.failed.length > 0 ? '실패' : '통과';
+  };
+  const verdict = verdictOf();
+  const firstMs = firsts.map(({ ms }) => ms);
+  const reserveMs = reserved.filter(({ reserveMs: ms }) => ms !== null)
+    .map(({ reserveMs: ms }) => ms);
+  const lastDoneMs = maxOf(reserved.map(({ doneMs }) => doneMs));
+  const perSecond = countBy(reserved.map(({ doneMs }) => Math.floor(doneMs / 1000)));
+  const receivedMb = countMetric(complete, 'data_received') / 1_000_000;
+
+  const text = [
+    `# 부하 테스트 결과: ${plan.run}`,
+    '',
+    `**판정: ${verdict}**`,
+    '',
+    ...result.invalid.map((reason) => `- 무효: ${reason}`),
+    ...result.failed.map((reason) => `- 실패: ${reason}`),
+    ...(result.invalid.length + result.failed.length > 0 ? [''] : []),
+    `- 대상 ${plan.target}, 팝업 ${plan.popupId}, 시작 ${new Date(plan.startMs).toISOString()}`,
+    `- ${plan.total.toLocaleString()}명, PC ${plan.pcCount}대, `
+      + `대기열 설정(적은 값) ${plan.queue.capacity} / ${plan.queue.batch}`,
+    '',
+    '| 항목 | 값 |',
+    '| --- | --- |',
+    `| 첫 줄 서기 | ${firsts.length.toLocaleString()}건, p50 ${
+      formatMs(percentile(firstMs, 0.5))}, p99 ${formatMs(result.firstP99)}, 최대 ${
+      formatMs(maxOf(firstMs))} |`,
+    `| 가장 늦게 나간 첫 요청 | ${formatMs(result.maxLate)} |`,
+    `| 확정 예약 | ${reserved.length.toLocaleString()}건 / ${plan.total.toLocaleString()}명 |`,
+    `| 끝난 모습 | ${describe(countBy(ends.map(({ end }) => end))) || '-'} |`,
+    `| 시간대별 예약 | ${describe(result.slotCounts) || '-'} |`,
+    `| 예약 첫 응답 | p50 ${formatMs(percentile(reserveMs, 0.5))}, p99 ${
+      formatMs(percentile(reserveMs, 0.99))} |`,
+    `| 전원이 끝난 시간 | ${(lastDoneMs / 1000).toFixed(0)}초 (초당 예약 최대 ${
+      maxOf([...perSecond.values()])}건) |`,
+    `| 폴링 | ${result.polls.toLocaleString()}건, 성공률 ${(result.pollRate * 100).toFixed(3)}% |`,
+    `| 실패한 요청 | 5xx ${countMetric(complete, 'lt_fail_5xx')}건, 시간 초과 ${
+      countMetric(complete, 'lt_fail_timeout')}건, 끊김 ${
+      countMetric(complete, 'lt_fail_network')}건, 다시 보냄 ${
+      countMetric(complete, 'lt_retries')}건 |`,
+    `| 전체 요청 | ${countMetric(complete, 'http_reqs').toLocaleString()}건, 받은 양 ${
+      receivedMb.toFixed(0)}MB |`,
+    '',
+    '## API별 시간 (PC마다 구한 값의 범위)',
+    '',
+    '| API | 요청 수 | p50 | p99 | 최대 |',
+    '| --- | --- | --- | --- | --- |',
+    ...Object.entries(API_NAMES)
+      .toSorted(([a], [b]) => Number(a) - Number(b))
+      .map((entry) => apiRow(complete, entry))
+      .filter(Boolean),
+    '',
+    '## PC별',
+    '',
+    '| PC | 인원 | 최대 CPU | 최대 메모리 | k6 메모리 | 1명당 |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...complete.map(({ index, firsts: mine, monitor }) => {
+      const k6Mb = maxOf(monitor.map((row) => row.k6Mb));
+      return `| ${index} | ${mine.length.toLocaleString()} | ${
+        maxOf(monitor.map(({ cpu }) => cpu))}% | ${
+        maxOf(monitor.map(({ memory }) => memory))}% | ${k6Mb.toLocaleString()}MB | ${
+        (k6Mb / Math.max(1, mine.length)).toFixed(2)}MB |`;
+    }),
+    '',
+    'DB의 예약 건수, 회원당 1건, 정원 초과는 백엔드가 따로 대조한다.',
+    '',
+  ].join('\n');
+  return { verdict, text };
+};
+
+const main = () => {
+  const run = process.argv[2];
+  const planPath = join(ROOT, 'data', run ?? '', 'plan.json');
+  if (!run || !existsSync(planPath)) {
+    console.error('쓰는 법: node loadtest/tools/merge.mjs <실행 이름> (data/<실행 이름>이 있어야 한다)');
+    process.exit(1);
+  }
+  const plan = JSON.parse(readFileSync(planPath, 'utf8'));
+  const pcs = Array.from({ length: plan.pcCount }, (unused, order) => {
+    return readPc(run, plan, order + 1);
+  });
+  const { verdict, text } = buildReport(plan, judge(plan, pcs));
+  const directory = join(ROOT, 'results', run);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, 'report.md'), text);
+  console.log(text);
+  process.exitCode = verdict === '통과' ? 0 : 1;
+};
+
+main();
