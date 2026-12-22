@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { Badge } from '@/shared/shadcn/badge/index.js';
+import { ToggleGroup, ToggleGroupItem } from '@/shared/shadcn/toggle-group/index.js';
 import { formatMonthDay, formatTimeRange, kstDateOf } from '@/shared/time/kst.js';
 
 // 팝업 상세의 방문 시간대 (시안 PopupDetail). 한국 날짜로 묶어 날짜 버튼으로 고르게 한다.
@@ -30,50 +32,50 @@ watch(dates, (next) => {
 
 const selectedSlots = computed(() => slotsByDate.value[selectedDate.value] ?? []);
 
+// 고른 날짜를 다시 누르면 ToggleGroup이 빈 값을 준다. 늘 하루는 골라져 있게 무시한다
 const selectDate = (date) => {
-  selectedDate.value = date;
-};
-
-const DATE_BUTTON_CLASS = {
-  selected: 'border-text bg-text text-white',
-  idle: 'border-border bg-surface text-text',
+  if (date) selectedDate.value = date;
 };
 </script>
 
 <template>
   <section class="flex flex-col gap-3.5">
-    <h2 class="text-xl leading-[1.35] font-bold tracking-[-0.01em]">
+    <h2 class="text-lg font-semibold">
       방문 시간대
     </h2>
-    <div
-      role="group"
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      :spacing="2"
+      :model-value="selectedDate"
       aria-label="방문 날짜"
-      class="flex flex-wrap gap-2 nums"
+      class="w-full flex-wrap nums"
+      @update:model-value="selectDate"
     >
-      <button
+      <ToggleGroupItem
         v-for="date in dates"
         :key="date"
-        type="button"
-        :aria-pressed="date === selectedDate"
-        class="h-11 cursor-pointer rounded-button border px-3.5 text-[15px] font-semibold
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
-        :class="date === selectedDate ? DATE_BUTTON_CLASS.selected : DATE_BUTTON_CLASS.idle"
-        @click="selectDate(date)"
+        :value="date"
+        class="h-11 px-3.5 text-[15px] data-[state=on]:border-primary data-[state=on]:bg-info-soft
+          data-[state=on]:text-link"
       >
         {{ formatMonthDay(date) }}
-      </button>
-    </div>
-    <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-2 nums">
+      </ToggleGroupItem>
+    </ToggleGroup>
+    <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-2 nums">
       <li
         v-for="timeSlot in selectedSlots"
         :key="timeSlot.slotId"
-        class="flex h-10 items-center justify-center rounded-lg border border-border text-[15px]
-          text-text-sub"
       >
-        {{ formatTimeRange(timeSlot.startsAt, timeSlot.endsAt) }}
+        <Badge
+          variant="secondary"
+          class="h-10 w-full rounded-md text-sm"
+        >
+          {{ formatTimeRange(timeSlot.startsAt, timeSlot.endsAt) }}
+        </Badge>
       </li>
     </ul>
-    <p class="text-sm text-text-muted">
+    <p class="text-sm text-muted-foreground">
       남은 자리는 예약 화면에서 볼 수 있어요.
     </p>
   </section>

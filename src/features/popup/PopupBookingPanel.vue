@@ -2,6 +2,13 @@
 import { computed } from 'vue';
 import { ERROR_CODES } from '@/shared/api/errors.js';
 import { formatCountdown, formatDateTime, formatTime } from '@/shared/time/kst.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
 import BaseButton from '@/shared/ui/BaseButton.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
@@ -75,9 +82,9 @@ const remaining = computed(() => {
 
 const EXPIRED_MESSAGE = ERROR_CODES.ENTRY_EXPIRED.message;
 
-const LABEL_CLASS = 'text-sm font-semibold text-text-muted';
-const TITLE_CLASS = 'text-[22px] leading-[1.35] font-bold tracking-[-0.01em]';
-const SMALL_CLASS = 'text-[13px] text-text-muted';
+const TITLE_CLASS = 'text-xl font-semibold';
+const CONTENT_CLASS = 'flex flex-col gap-4';
+const SMALL_CLASS = 'text-[13px] text-muted-foreground';
 
 const onJoin = () => {
   emit('join');
@@ -85,115 +92,124 @@ const onJoin = () => {
 </script>
 
 <template>
-  <aside class="flex flex-col gap-4 rounded-card border border-border bg-surface p-7">
+  <Card
+    role="complementary"
+    class="gap-5"
+  >
     <template v-if="panelState === 'reserved'">
-      <p :class="LABEL_CLASS">
-        내 예약
-      </p>
-      <p :class="TITLE_CLASS">
-        이미 예약한 팝업이에요
-      </p>
-      <ButtonLink
-        :to="reservationTo"
-        variant="secondary"
-        block
-      >
-        내 예약 보기
-      </ButtonLink>
-    </template>
-
-    <template v-else-if="panelState === 'before-open'">
-      <p :class="LABEL_CLASS">
-        예약 오픈까지
-      </p>
-      <!-- 1초마다 바뀌는 숫자라 aria-live를 붙이지 않는다 (05-design 6절) -->
-      <p class="text-[52px] leading-[1.1] font-bold tracking-[-0.03em] nums">
-        {{ remaining }}
-      </p>
-      <p class="text-sm text-text-sub">
-        {{ formatDateTime(popup.bookingOpensAt) }}에 열려요. 남은 시간은 서버 시각으로 계산해요.
-      </p>
-      <BaseButton
-        disabled
-        block
-      >
-        {{ formatTime(popup.bookingOpensAt) }}에 열려요
-      </BaseButton>
-      <!-- 오픈 전에 줄 서기를 눌렀다가 QUEUE_NOT_OPEN을 받은 경우 -->
-      <NoticeBand
-        v-if="joinMessage"
-        tone="error"
-        :title="joinMessage"
-      />
-      <template v-if="!isLoggedIn">
-        <NoticeBand
-          title="미리 로그인해 두세요"
-          description="오픈하면 바로 줄을 설 수 있어요."
-        />
+      <CardHeader>
+        <CardDescription>내 예약</CardDescription>
+        <CardTitle :class="TITLE_CLASS">
+          이미 예약한 팝업이에요
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
         <ButtonLink
-          :to="loginTo"
+          :to="reservationTo"
           variant="secondary"
           block
         >
-          로그인
+          내 예약 보기
         </ButtonLink>
-      </template>
+      </CardContent>
     </template>
 
-    <template v-else>
-      <p :class="LABEL_CLASS">
-        예약이 열렸어요
-      </p>
-      <p :class="TITLE_CLASS">
-        받은 순서대로 번호표를 드려요
-      </p>
-      <p class="text-sm text-text-sub">
-        차례가 오면 예약 화면에 들어가요. 5분 안에 시간대를 골라 예약해 주세요.
-      </p>
-      <template v-if="isLoggedIn">
-        <NoticeBand
-          v-if="expired && !joining"
-          tone="error"
-          :title="EXPIRED_MESSAGE"
-        />
+    <template v-else-if="panelState === 'before-open'">
+      <CardHeader>
+        <CardDescription>예약 오픈까지</CardDescription>
+        <!-- 1초마다 바뀌는 숫자라 aria-live를 붙이지 않는다 (05-design 6절) -->
+        <CardTitle class="text-5xl leading-tight font-bold tracking-tight nums">
+          {{ remaining }}
+        </CardTitle>
+        <CardDescription>
+          {{ formatDateTime(popup.bookingOpensAt) }}에 열려요. 남은 시간은 서버 시각으로 계산해요.
+        </CardDescription>
+      </CardHeader>
+      <CardContent :class="CONTENT_CLASS">
         <BaseButton
-          icon="ticket"
+          disabled
           block
-          :busy="joining"
-          busy-text="번호표 발급 중"
-          @click="onJoin"
         >
-          {{ expired ? '다시 줄 서기' : '줄 서기' }}
+          {{ formatTime(popup.bookingOpensAt) }}에 열려요
         </BaseButton>
+        <!-- 오픈 전에 줄 서기를 눌렀다가 QUEUE_NOT_OPEN을 받은 경우 -->
         <NoticeBand
-          v-if="joinNotice"
-          :tone="joinNotice.tone"
-          :title="joinNotice.title"
-          :description="joinNotice.description"
-        />
-        <NoticeBand
-          v-else-if="joinMessage"
+          v-if="joinMessage"
           tone="error"
           :title="joinMessage"
         />
-        <p
-          v-else
-          :class="SMALL_CLASS"
-        >
-          번호표는 한 사람에 한 장이에요.
-        </p>
-      </template>
-      <template v-else>
-        <ButtonLink
-          :to="loginTo"
-          block
-        >
-          로그인하고 줄 서기
-        </ButtonLink>
-        <p :class="SMALL_CLASS">
-          로그인하면 이 화면으로 돌아와요.
-        </p>
-      </template>
+        <template v-if="!isLoggedIn">
+          <NoticeBand
+            title="미리 로그인해 두세요"
+            description="오픈하면 바로 줄을 설 수 있어요."
+          />
+          <ButtonLink
+            :to="loginTo"
+            variant="secondary"
+            block
+          >
+            로그인
+          </ButtonLink>
+        </template>
+      </CardContent>
     </template>
-  </aside>
+
+    <template v-else>
+      <CardHeader>
+        <CardDescription>예약이 열렸어요</CardDescription>
+        <CardTitle :class="TITLE_CLASS">
+          받은 순서대로 번호표를 드려요
+        </CardTitle>
+        <CardDescription>
+          차례가 오면 예약 화면에 들어가요. 5분 안에 시간대를 골라 예약해 주세요.
+        </CardDescription>
+      </CardHeader>
+      <CardContent :class="CONTENT_CLASS">
+        <template v-if="isLoggedIn">
+          <NoticeBand
+            v-if="expired && !joining"
+            tone="error"
+            :title="EXPIRED_MESSAGE"
+          />
+          <BaseButton
+            icon="ticket"
+            block
+            :busy="joining"
+            busy-text="번호표 발급 중"
+            @click="onJoin"
+          >
+            {{ expired ? '다시 줄 서기' : '줄 서기' }}
+          </BaseButton>
+          <NoticeBand
+            v-if="joinNotice"
+            :tone="joinNotice.tone"
+            :title="joinNotice.title"
+            :description="joinNotice.description"
+          />
+          <NoticeBand
+            v-else-if="joinMessage"
+            tone="error"
+            :title="joinMessage"
+          />
+          <p
+            v-else
+            :class="SMALL_CLASS"
+          >
+            번호표는 한 사람에 한 장이에요.
+          </p>
+        </template>
+        <template v-else>
+          <ButtonLink
+            :to="loginTo"
+            block
+          >
+            로그인하고 줄 서기
+          </ButtonLink>
+          <p :class="SMALL_CLASS">
+            로그인하면 이 화면으로 돌아와요.
+          </p>
+        </template>
+      </CardContent>
+    </template>
+  </Card>
 </template>

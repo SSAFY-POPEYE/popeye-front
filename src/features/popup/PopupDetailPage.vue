@@ -9,11 +9,13 @@ import { loginLocation } from '@/shared/auth/redirect.js';
 import { formatDateTime, formatPeriod } from '@/shared/time/kst.js';
 import { serverClock } from '@/shared/time/serverClock.js';
 import { useServerNow } from '@/shared/time/useServerNow.js';
-import AppIcon from '@/shared/ui/AppIcon.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
+import InfoList from '@/shared/ui/InfoList.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
+import PageBreadcrumb from '@/shared/ui/PageBreadcrumb.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useJoinQueue } from '@/features/queue/useJoinQueue.js';
@@ -133,17 +135,10 @@ const retry = () => {
 
 <template>
   <div class="flex flex-col gap-7">
-    <RouterLink
-      :to="{ name: 'popup-list' }"
-      class="inline-flex min-h-11 items-center gap-1 self-start text-[15px] font-medium
-        text-text-sub"
-    >
-      <AppIcon
-        name="chevron-left"
-        :size="18"
-      />
-      <span>팝업 목록</span>
-    </RouterLink>
+    <PageBreadcrumb
+      :parent="{ label: '팝업 목록', to: { name: 'popup-list' } }"
+      :current="popup?.name"
+    />
 
     <div
       v-if="popup"
@@ -156,35 +151,16 @@ const retry = () => {
             :tone="status.tone"
             :label="status.label"
           />
-          <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+          <h1 class="text-3xl leading-tight font-bold tracking-tight">
             {{ popup.name }}
           </h1>
           <!-- 소개는 글자로만 넣는다. 줄바꿈은 살린다 -->
-          <p class="max-w-[600px] text-[17px] whitespace-pre-line text-text-sub">
+          <p class="max-w-[600px] text-base whitespace-pre-line text-muted-foreground">
             {{ popup.description }}
           </p>
         </div>
 
-        <dl class="border-b border-border nums">
-          <div
-            v-for="row in infoRows"
-            :key="row.label"
-            class="flex items-start gap-3 border-t border-border py-3.5"
-          >
-            <span class="flex pt-[3px] text-text-muted">
-              <AppIcon
-                :name="row.icon"
-                :size="18"
-              />
-            </span>
-            <dt class="w-[124px] flex-none text-[15px] text-text-muted">
-              {{ row.label }}
-            </dt>
-            <dd class="min-w-0 text-[15px] font-medium">
-              {{ row.value }}
-            </dd>
-          </div>
-        </dl>
+        <InfoList :rows="infoRows" />
 
         <PopupVisitSlots
           v-if="hasTimeSlots"
@@ -228,6 +204,11 @@ const retry = () => {
       title="팝업 정보를 불러오지 못했어요"
       :retrying="isFetching"
       @retry="retry"
+    />
+
+    <PageSkeleton
+      v-else
+      kind="detail"
     />
   </div>
 </template>

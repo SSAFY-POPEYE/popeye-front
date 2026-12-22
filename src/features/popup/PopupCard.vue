@@ -1,6 +1,13 @@
 <script setup>
 import { computed } from 'vue';
 import { formatDateTime, formatPeriod } from '@/shared/time/kst.js';
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/shadcn/card/index.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { displayStatus } from './popupStatus.js';
@@ -30,59 +37,53 @@ const period = computed(() => {
 <template>
   <RouterLink
     :to="{ name: 'popup-detail', params: { popupId: popup.popupId } }"
-    class="flex min-h-[216px] flex-col gap-3.5 rounded-card border border-border bg-surface p-[22px]
-      text-text focus-visible:outline-2 focus-visible:outline-offset-2
-      focus-visible:outline-primary-text"
+    class="group rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
   >
-    <div
-      v-if="status"
-      class="flex"
-    >
-      <StatusBadge
-        :tone="status.tone"
-        :label="status.label"
-      />
-    </div>
-    <h2 class="text-xl leading-[1.35] font-bold tracking-[-0.01em]">
-      {{ popup.name }}
-    </h2>
-    <div class="flex flex-col gap-1.5 text-sm text-text-sub">
-      <p class="flex items-center gap-2">
-        <AppIcon
-          name="location"
-          :size="16"
+    <Card class="h-full gap-4 transition-shadow group-hover:shadow-md">
+      <CardHeader class="gap-3">
+        <StatusBadge
+          v-if="status"
+          :tone="status.tone"
+          :label="status.label"
         />
-        <span>{{ popup.location }}</span>
-      </p>
-      <p class="flex items-center gap-2 nums">
-        <AppIcon
-          name="calendar"
-          :size="16"
-        />
-        <span>{{ period }}</span>
-      </p>
-    </div>
-    <div
-      class="mt-auto flex min-h-9 items-center justify-between gap-2 border-t border-border pt-3.5
-        text-sm"
-    >
-      <span
-        v-if="isUpcoming"
-        class="flex items-center gap-2 font-semibold nums"
-      >
-        <AppIcon
-          name="clock"
-          :size="16"
-        />
-        <span>{{ formatDateTime(popup.bookingOpensAt) }} 오픈</span>
-      </span>
-      <span v-else />
-      <span class="flex text-text-muted">
+        <CardTitle class="text-lg font-semibold">
+          <h2>{{ popup.name }}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent class="flex flex-col gap-1.5 text-muted-foreground">
+        <p class="flex items-center gap-2">
+          <AppIcon
+            name="location"
+            :size="16"
+          />
+          <span>{{ popup.location }}</span>
+        </p>
+        <p class="flex items-center gap-2 nums">
+          <AppIcon
+            name="calendar"
+            :size="16"
+          />
+          <span>{{ period }}</span>
+        </p>
+      </CardContent>
+      <CardFooter class="mt-auto justify-between gap-2 border-t pt-4!">
+        <span
+          v-if="isUpcoming"
+          class="flex items-center gap-2 font-medium nums"
+        >
+          <AppIcon
+            name="clock"
+            :size="16"
+          />
+          <span>{{ formatDateTime(popup.bookingOpensAt) }} 오픈</span>
+        </span>
+        <span v-else />
         <AppIcon
           name="chevron-right"
           :size="18"
+          class="text-muted-foreground transition-transform group-hover:translate-x-0.5"
         />
-      </span>
-    </div>
+      </CardFooter>
+    </Card>
   </RouterLink>
 </template>

@@ -7,6 +7,7 @@ import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import PageNav from '@/shared/ui/PageNav.vue';
+import PageSkeleton from '@/shared/ui/PageSkeleton.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import PopupCard from './PopupCard.vue';
 import { useLoadFailed, usePopupList } from './popupQueries.js';
@@ -58,10 +59,10 @@ watch(page, () => {
 <template>
   <div class="flex flex-col gap-7">
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
+      <h1 class="text-3xl leading-tight font-bold tracking-tight">
         팝업
       </h1>
-      <p class="text-text-sub">
+      <p class="text-muted-foreground">
         예약 오픈이 빠른 순서로 보여드려요.
       </p>
     </div>
@@ -74,7 +75,7 @@ watch(page, () => {
     <template v-if="data">
       <template v-if="items.length > 0">
         <div
-          class="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-5"
+          class="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5"
           :aria-busy="isPlaceholderData || undefined"
         >
           <PopupCard
@@ -110,6 +111,10 @@ watch(page, () => {
       title="목록을 불러오지 못했어요"
       :retrying="isFetching"
       @retry="retry"
+    />
+    <PageSkeleton
+      v-else-if="!offlineNotice"
+      kind="cards"
     />
   </div>
 </template>
