@@ -82,7 +82,7 @@ watch(page, () => {
   <div class="flex flex-col gap-7">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="flex flex-col gap-1.5">
-        <h1 class="text-3xl leading-tight font-bold tracking-tight">
+        <h1 class="page-title">
           팝업 관리
         </h1>
         <p class="text-muted-foreground">

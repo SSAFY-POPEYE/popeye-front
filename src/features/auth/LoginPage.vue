@@ -165,8 +165,10 @@ const submit = async () => {
   >
     <Card class="py-8">
       <CardHeader class="px-8">
-        <CardTitle class="text-2xl font-bold tracking-tight">
-          <h1>로그인</h1>
+        <CardTitle>
+          <h1 class="page-title">
+            로그인
+          </h1>
         </CardTitle>
       </CardHeader>
       <CardContent class="flex flex-col gap-6 px-8">

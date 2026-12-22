@@ -125,7 +125,7 @@ const retry = () => {
           :tone="status.tone"
           :label="status.label"
         />
-        <h1 class="text-3xl leading-tight font-bold tracking-tight">
+        <h1 class="page-title">
           {{ popup.name }}
         </h1>
       </div>

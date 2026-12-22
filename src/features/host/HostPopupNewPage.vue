@@ -270,7 +270,7 @@ const register = async () => {
       :parent="{ label: '팝업 관리', to: { name: 'host-popup-list' } }"
       current="팝업 등록"
     />
-    <h1 class="text-3xl leading-tight font-bold tracking-tight">
+    <h1 class="page-title">
       팝업 등록
     </h1>
 

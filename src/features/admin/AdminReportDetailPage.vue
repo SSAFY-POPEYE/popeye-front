@@ -145,7 +145,7 @@ const retry = () => {
     <template v-else-if="report">
       <div class="flex flex-col gap-1.5">
         <!-- 메모는 관리자가 쓴 글이다. 글자로만 넣는다 -->
-        <h1 class="text-3xl leading-tight font-bold tracking-tight">
+        <h1 class="page-title">
           {{ report.memo }}
         </h1>
         <p class="text-muted-foreground nums">

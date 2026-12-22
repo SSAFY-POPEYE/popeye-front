@@ -212,8 +212,10 @@ const submit = async () => {
   >
     <Card class="py-8">
       <CardHeader class="px-8">
-        <CardTitle class="text-2xl font-bold tracking-tight">
-          <h1>회원가입</h1>
+        <CardTitle>
+          <h1 class="page-title">
+            회원가입
+          </h1>
         </CardTitle>
         <CardDescription>이메일 인증 없이 바로 가입돼요.</CardDescription>
       </CardHeader>
@@ -284,7 +286,8 @@ const submit = async () => {
                 :value="option.value"
                 :aria-invalid="errors.gender ? 'true' : undefined"
                 class="h-11 flex-1 text-[15px] data-[state=on]:bg-info-soft
-                  data-[state=on]:font-semibold data-[state=on]:text-link"
+                  data-[state=on]:font-semibold data-[state=on]:text-link
+                  data-[state=on]:hover:bg-info-soft data-[state=on]:hover:text-link"
               >
                 {{ option.label }}
               </ToggleGroupItem>

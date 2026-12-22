@@ -91,7 +91,7 @@ watch(page, () => {
     class="mx-auto flex w-full max-w-[880px] flex-col gap-7"
   >
     <div class="flex flex-col gap-1.5">
-      <h1 class="text-3xl leading-tight font-bold tracking-tight">
+      <h1 class="page-title">
         운영 리포트
       </h1>
       <p class="text-muted-foreground">
