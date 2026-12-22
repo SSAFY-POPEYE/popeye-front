@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { Button } from '@/shared/shadcn/button/index.js';
 import AppIcon from './AppIcon.vue';
 
 // 누르는 순간 잠근다 (CLAUDE.md 규칙 2). 부모가 click 처리기 안에서 바로 busy를 켜면
@@ -45,23 +46,15 @@ const emit = defineEmits(['click']);
 
 const locked = computed(() => props.busy || props.disabled);
 
-const BASE_CLASS = [
-  'text-base font-semibold',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text',
-];
+// 잠긴 버튼의 글("번호표 발급 중", "14:00에 열려요")은 읽어야 하므로 shadcn의 흐림(opacity 50%)을 쓰지 않는다
+const buttonVariant = computed(() => {
+  if (locked.value) return 'secondary';
+  return props.variant === 'primary' ? 'default' : 'outline';
+});
 
-// 시안: 진행 중은 꺼진 바탕에 본문 글자, 꺼짐은 꺼진 바탕에 흐린 글자
-const STATE_CLASS = {
-  busy: 'cursor-progress border-disabled bg-disabled text-text',
-  disabled: 'cursor-not-allowed border-disabled bg-disabled text-disabled-text',
-  secondary: 'cursor-pointer border-border-strong bg-surface text-text',
-  primary: 'cursor-pointer border-primary bg-primary text-white',
-};
-
-const stateClass = computed(() => {
-  if (props.busy) return STATE_CLASS.busy;
-  if (props.disabled) return STATE_CLASS.disabled;
-  return STATE_CLASS[props.variant];
+const lockedClass = computed(() => {
+  if (props.busy) return 'disabled:cursor-progress';
+  return props.disabled ? 'text-muted-foreground disabled:cursor-not-allowed' : '';
 });
 
 const onClick = (event) => {
@@ -71,12 +64,13 @@ const onClick = (event) => {
 </script>
 
 <template>
-  <button
+  <Button
     :type="type"
+    :variant="buttonVariant"
     :disabled="locked"
     :aria-busy="busy || undefined"
-    class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-button border px-6"
-    :class="[BASE_CLASS, stateClass, { 'w-full': block }]"
+    class="h-13 px-6 text-base font-semibold disabled:pointer-events-auto disabled:opacity-100"
+    :class="[lockedClass, { 'w-full': block }]"
     @click="onClick"
   >
     <AppIcon
@@ -91,5 +85,5 @@ const onClick = (event) => {
     />
     <span v-if="busy && busyText">{{ busyText }}</span>
     <span v-else><slot /></span>
-  </button>
+  </Button>
 </template>

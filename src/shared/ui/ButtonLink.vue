@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue';
+import { cn } from 'cn';
+import { buttonVariants } from '@/shared/shadcn/button/index.js';
 import AppIcon from './AppIcon.vue';
 
 // 버튼 모양의 이동 링크. 이동은 <a>(RouterLink)로 한다 (docs/05-design.md 6절).
@@ -27,21 +29,18 @@ const props = defineProps({
   },
 });
 
-const VARIANT_CLASS = {
-  primary: 'border-primary bg-primary text-white',
-  secondary: 'border-border-strong bg-surface text-text',
-};
-
-const variantClass = computed(() => VARIANT_CLASS[props.variant]);
+const linkClass = computed(() => cn(
+  buttonVariants({ variant: props.variant === 'primary' ? 'default' : 'outline' }),
+  'h-13 px-6 text-base font-semibold',
+  props.block && 'w-full',
+));
 </script>
 
 <template>
   <RouterLink
     :to="to"
-    class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-button border px-6
-      text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2
-      focus-visible:outline-primary-text"
-    :class="[variantClass, { 'w-full': block }]"
+    data-slot="button"
+    :class="linkClass"
   >
     <AppIcon
       v-if="icon"
