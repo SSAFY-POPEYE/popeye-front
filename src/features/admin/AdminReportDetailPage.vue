@@ -12,6 +12,8 @@ import PageNotFound from '@/shared/ui/PageNotFound.vue';
 import { usePausedNotice } from '@/shared/ui/failureNotice.js';
 import { useLoadFailed } from '@/shared/ui/loadFailed.js';
 import AdminAiAnalysis from './AdminAiAnalysis.vue';
+import AdminMetricsCharts from './AdminMetricsCharts.vue';
+import AdminMetricsSummary from './AdminMetricsSummary.vue';
 import AdminMetricsTable from './AdminMetricsTable.vue';
 import { FORBIDDEN_CODE } from './adminReportApi.js';
 import { formatReportRange, isValidAnalysis } from './adminReportFormat.js';
@@ -19,7 +21,7 @@ import { useReport } from './adminReportQueries.js';
 import { useRequestAiAnalysis } from './useRequestAiAnalysis.js';
 
 // FN-15 관리자 리포트 상세 (docs/02-screens.md). 시안이 없어 팝업 관리 상세(HostDetail)의 모양을 따른다.
-// 위쪽은 서버가 집계한 숫자 표, 아래쪽은 "AI 해석"이라고 표시한 AI의 글이다.
+// 위쪽은 서버가 집계한 숫자(요약 카드, 차트, 표), 아래쪽은 "AI 해석"이라고 표시한 AI의 글이다.
 // AI 해석이 끝나지 않았으면 끝날 때까지 다시 조회한다. 다시 열 때는 AI를 부르지 않는다.
 // 다시 조회가 실패해도 보던 표와 해석은 지우지 않는다 (vue-query가 받은 값을 남긴다).
 
@@ -154,10 +156,11 @@ const retry = () => {
         <h2 :class="SECTION_TITLE_CLASS">
           집계한 숫자
         </h2>
-        <AdminMetricsTable
-          v-if="metricRows.length > 0"
-          :rows="metricRows"
-        />
+        <template v-if="metricRows.length > 0">
+          <AdminMetricsSummary :rows="metricRows" />
+          <AdminMetricsCharts :rows="metricRows" />
+          <AdminMetricsTable :rows="metricRows" />
+        </template>
         <p class="text-sm text-text-muted">
           서버가 집계한 값이에요. 값이 없는 칸은 –로 표시해요.
         </p>
