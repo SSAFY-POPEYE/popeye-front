@@ -3,8 +3,10 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { ENTRY_GRACE_SEC, QUEUE_POLL_MS } from '@/shared/config.js';
 import { formatClock } from '@/shared/time/kst.js';
+import { Card, CardContent } from '@/shared/shadcn/card/index.js';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import BaseButton from '@/shared/ui/BaseButton.vue';
+import BookingSteps from '@/shared/ui/BookingSteps.vue';
 import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
@@ -114,33 +116,66 @@ const requeue = async () => {
   release();
 };
 
+/** 단계 표시. 번호가 지나갔으면 다시 줄 서기부터다 */
+const step = computed(() => {
+  if (phase.value === 'passed') return 1;
+  return isEntering.value ? 3 : 2;
+});
+
 const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4';
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-[720px] flex-col gap-7 pt-2">
+  <div class="mx-auto flex w-full max-w-[720px] flex-col gap-7">
+    <BookingSteps
+      v-if="phase === 'waiting' || phase === 'entering' || phase === 'passed'"
+      :step="step"
+    />
+
     <div
       v-if="phase === 'waiting' || phase === 'entering'"
-      class="flex flex-col items-center gap-7 text-center"
+      class="flex flex-col items-center gap-5 text-center"
     >
-      <div class="flex flex-col items-center gap-3">
-        <p
-          class="text-[15px] font-semibold"
-          :class="isEntering ? 'text-primary-text' : 'text-text-muted'"
-        >
-          {{ isEntering ? '내 차례예요' : '내 번호' }}
-        </p>
-        <p
-          class="text-[clamp(64px,18vw,112px)] leading-none font-extrabold tracking-[-0.04em] nums"
-          :class="isEntering ? 'text-primary' : 'text-text'"
-        >
-          {{ myNumberText }}
-        </p>
-      </div>
-      <ProgressBar
-        :value="progress"
-        label="내 차례까지 진행"
-      />
+      <Card class="w-full py-10">
+        <CardContent class="flex flex-col items-center gap-8">
+          <div class="flex flex-col items-center gap-3">
+            <p
+              class="text-[15px] font-semibold"
+              :class="isEntering ? 'text-link' : 'text-muted-foreground'"
+            >
+              {{ isEntering ? '내 차례예요' : '내 번호' }}
+            </p>
+            <p
+              class="text-[clamp(64px,18vw,112px)] leading-none font-extrabold tracking-[-0.04em]
+                nums"
+              :class="{ 'text-primary': isEntering }"
+            >
+              {{ myNumberText }}
+            </p>
+          </div>
+          <ProgressBar
+            :value="progress"
+            label="내 차례까지 진행"
+          />
+          <div
+            v-if="isEntering"
+            role="status"
+            class="flex flex-col items-center gap-2"
+          >
+            <p class="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
+              <AppIcon
+                name="spinner"
+                :size="24"
+                class="text-primary"
+              />
+              <span>입장하고 있어요</span>
+            </p>
+            <p class="text-[15px] text-muted-foreground">
+              차례는 그대로예요. 곧 예약 화면으로 넘어가요.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       <template v-if="phase === 'waiting'">
         <div :class="GRID_CLASS">
@@ -156,55 +191,55 @@ const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%
         </div>
         <p
           class="text-sm nums"
-          :class="reconnecting ? 'font-semibold text-warning-text' : 'text-text-muted'"
+          :class="reconnecting ? 'font-semibold text-warning' : 'text-muted-foreground'"
         >
           {{ updatedLine }}
         </p>
         <NoticeBand
-          class="w-full text-left"
           title="화면을 닫아도 번호는 유지돼요"
           :description="`차례가 오면 ${GRACE_MINUTES}분 안에 돌아와 주세요.`"
         />
       </template>
-
-      <div
-        v-else
-        role="status"
-        class="flex flex-col items-center gap-2.5"
-      >
-        <p class="flex items-center gap-2.5 text-2xl font-bold tracking-[-0.01em]">
-          <span class="flex text-primary">
-            <AppIcon
-              name="spinner"
-              :size="24"
-            />
-          </span>
-          <span>입장하고 있어요</span>
-        </p>
-        <p class="text-[15px] text-text-sub">
-          차례는 그대로예요. 곧 예약 화면으로 넘어가요.
-        </p>
-      </div>
     </div>
 
     <div
       v-else-if="phase === 'passed'"
-      class="flex flex-col items-center gap-7 text-center"
+      class="flex flex-col items-center gap-5 text-center"
     >
-      <span class="flex size-16 items-center justify-center rounded-full bg-track text-text-sub">
-        <AppIcon
-          name="clock"
-          :size="30"
-        />
-      </span>
-      <div class="flex flex-col items-center gap-2.5">
-        <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
-          이미 지나간 번호예요
-        </h1>
-        <p class="max-w-[440px] text-text-sub">
-          차례가 온 뒤 {{ GRACE_MINUTES }}분 안에 입장하지 않았어요. 다시 줄을 서면 새 번호를 받아요.
-        </p>
-      </div>
+      <Card class="w-full py-10">
+        <CardContent class="flex flex-col items-center gap-6">
+          <span class="flex size-14 items-center justify-center rounded-full bg-muted">
+            <AppIcon
+              name="clock"
+              :size="28"
+            />
+          </span>
+          <div class="flex flex-col items-center gap-2">
+            <h1 class="text-3xl leading-tight font-bold tracking-tight">
+              이미 지나간 번호예요
+            </h1>
+            <p class="max-w-[440px] text-base text-muted-foreground">
+              차례가 온 뒤 {{ GRACE_MINUTES }}분 안에 입장하지 않았어요. 다시 줄을 서면 새 번호를 받아요.
+            </p>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2.5">
+            <BaseButton
+              icon="ticket"
+              :busy="joining"
+              busy-text="번호표 발급 중"
+              @click="requeue"
+            >
+              다시 줄 서기
+            </BaseButton>
+            <ButtonLink
+              :to="{ name: 'popup-detail', params: { popupId } }"
+              variant="secondary"
+            >
+              팝업 상세로
+            </ButtonLink>
+          </div>
+        </CardContent>
+      </Card>
       <div :class="GRID_CLASS">
         <StatCard
           label="지나간 내 번호"
@@ -215,22 +250,6 @@ const GRID_CLASS = 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(240px,100%
           label="현재 입장 번호"
           :value="currentText"
         />
-      </div>
-      <div class="flex flex-wrap justify-center gap-2.5">
-        <BaseButton
-          icon="ticket"
-          :busy="joining"
-          busy-text="번호표 발급 중"
-          @click="requeue"
-        >
-          다시 줄 서기
-        </BaseButton>
-        <ButtonLink
-          :to="{ name: 'popup-detail', params: { popupId } }"
-          variant="secondary"
-        >
-          팝업 상세로
-        </ButtonLink>
       </div>
     </div>
 
