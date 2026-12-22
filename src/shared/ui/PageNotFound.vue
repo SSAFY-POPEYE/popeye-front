@@ -1,6 +1,6 @@
 <template>
   <section class="py-12 text-center">
-    <h1 class="text-[26px] leading-[1.3] font-bold tracking-[-0.02em]">
+    <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
       찾을 수 없는 페이지예요
     </h1>
     <RouterLink
