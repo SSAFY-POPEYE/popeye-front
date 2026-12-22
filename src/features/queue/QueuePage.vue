@@ -10,7 +10,7 @@ import FloatingNotices from '@/shared/ui/FloatingNotices.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
 import ProgressBar from '@/shared/ui/ProgressBar.vue';
 import StatCard from '@/shared/ui/StatCard.vue';
-import { usePopupHeader } from '@/shared/ui/headerContext.js';
+import { useLeaveQuestion, usePopupHeader } from '@/shared/ui/headerContext.js';
 import { formatNumber, numbersAhead, progressPercent } from './queueFormat.js';
 import { useJoinQueue } from './useJoinQueue.js';
 import { useQueueFlow } from './useQueueFlow.js';
@@ -52,6 +52,16 @@ const CHECKING_NOTICE = Object.freeze({
 
 const POLL_SECONDS = QUEUE_POLL_MS / 1000;
 const GRACE_MINUTES = ENTRY_GRACE_SEC / 60;
+
+/** 로고를 눌러 나갈 때 물을 내용. 번호가 지나갔거나 확인 중이면 묻지 않는다 */
+const LEAVE_QUESTION = Object.freeze({
+  description: `번호표는 그대로 있어요. 차례가 오면 ${GRACE_MINUTES}분 안에 돌아와 주세요.`,
+  stayText: '계속 기다리기',
+});
+
+useLeaveQuestion(() => {
+  return phase.value === 'waiting' || phase.value === 'entering' ? LEAVE_QUESTION : null;
+});
 
 /** 연결 안내. 30초가 넘었거나 오프라인이면 FN-11 안내, 처음 확인이 실패하는 중이면 다시 연결 안내 */
 const connectionNotice = computed(() => {

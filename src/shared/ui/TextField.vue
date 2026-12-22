@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import FieldError from './FieldError.vue';
+import { openPicker } from './openPicker.js';
 
 // 라벨, 입력, 도움말, 오류 (docs/05-design.md 3절, 시안 Signup·SignupError).
 // 오류가 나도 입력한 값을 지우지 않는다 (CLAUDE.md 규칙 3). 오류가 있으면 도움말 대신 보여준다.
@@ -94,6 +95,7 @@ const describedBy = computed(() => {
         'focus-visible:outline-2 focus-visible:-outline-offset-1',
         'focus-visible:outline-primary-text',
       ]"
+      @click="openPicker"
     >
     <FieldError
       v-if="error"

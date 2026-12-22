@@ -64,3 +64,12 @@ export const ADMIN_REPORT_POLL_MS = 3_000;
 
 /** 관리자 리포트 한 개의 최대 구간(분). 화면 검사용이고 판단은 서버가 한다 (제안, A-11) */
 export const ADMIN_REPORT_MAX_MINUTES = 60;
+
+/**
+ * 팝업 하나에 넣을 수 있는 방문 시간대 수. "한 번에 만들기"의 상한이다 (FN-13).
+ * 서버가 1~500개로 검사한다 (백엔드 PopupCreateValidation). 최종 판단은 서버가 한다
+ */
+export const TIME_SLOT_MAX = 500;
+
+/** "한 번에 만들기"에서 고를 수 있는 시간대 간격(분) (12-22 서산 확인). 첫 값을 처음에 골라 둔다 */
+export const TIME_SLOT_INTERVAL_MINUTES = [30, 60, 90, 120];

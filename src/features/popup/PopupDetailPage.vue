@@ -156,7 +156,7 @@ const retry = () => {
             :tone="status.tone"
             :label="status.label"
           />
-          <h1 class="text-[34px] leading-[1.25] font-bold tracking-[-0.02em]">
+          <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
             {{ popup.name }}
           </h1>
           <!-- 소개는 글자로만 넣는다. 줄바꿈은 살린다 -->

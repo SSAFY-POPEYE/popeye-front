@@ -49,15 +49,99 @@ export const METRIC_COLUMNS = Object.freeze(METRIC_GROUPS.flatMap((group) => gro
 
 const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR');
 
+const metricNumber = (value) => (
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+);
+
 /**
  * 표의 숫자. 값이 없거나 숫자가 아니면 "–"
  * @param {unknown} value
  * @returns {string}
  */
 export const formatMetric = (value) => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
-  return NUMBER_FORMAT.format(value);
+  const number = metricNumber(value);
+  return number === null ? '–' : NUMBER_FORMAT.format(number);
 };
+
+/**
+ * 구간마다의 값. 값이 없는 구간은 0으로 바꾸지 않고 null로 둔다.
+ * @param {{ values?: Object }[]} rows
+ * @param {string} key METRIC_COLUMNS의 key
+ * @returns {(number|null)[]}
+ */
+export const metricSeries = (rows, key) => rows.map((row) => metricNumber(row.values?.[key]));
+
+const sumOf = (numbers) => numbers.reduce((sum, number) => sum + number, 0);
+const maxOf = (numbers) => numbers.reduce((max, number) => Math.max(max, number));
+
+// 요약 카드. p99는 더하거나 평균 내면 뜻이 없어져 구간 중 최댓값을 쓴다
+const SUMMARY_ITEMS = Object.freeze([
+  { key: 'ticketRequests', label: '번호표 요청 합계', combine: sumOf },
+  { key: 'ticketRejected', label: '번호표 거절(503) 합계', combine: sumOf },
+  {
+    key: 'ticketP99Ms',
+    label: '번호표 응답 p99 최댓값',
+    unit: 'ms',
+    combine: maxOf,
+  },
+  { key: 'serverErrors', label: '5xx 합계', combine: sumOf },
+]);
+
+/**
+ * 요약 카드에 넣을 값. 값이 없는 구간은 빼고 세고, 모든 구간에 값이 없으면 "–"다.
+ * @param {{ values?: Object }[]} rows
+ * @returns {{ key: string, label: string, value: string, unit: string }[]}
+ */
+export const summarizeMetrics = (rows) => SUMMARY_ITEMS.map(({
+  key,
+  label,
+  unit = '',
+  combine,
+}) => {
+  const numbers = metricSeries(rows, key).filter((number) => number !== null);
+  const hasValue = numbers.length > 0;
+  return {
+    key,
+    label,
+    value: formatMetric(hasValue ? combine(numbers) : null),
+    unit: hasValue ? unit : '',
+  };
+});
+
+/**
+ * 차트 4개와 그 안의 선. look은 선의 색과 모양이다 (AdminMetricsCharts.vue).
+ * 현재 입장 번호는 대기 인원과 크기 차이가 커서 같은 축에 넣지 않는다.
+ */
+export const METRIC_CHARTS = Object.freeze([
+  {
+    key: 'ticket',
+    title: '번호표 처리',
+    series: [
+      { key: 'ticketRequests', label: '요청', look: 'context' },
+      { key: 'ticketSucceeded', label: '성공', look: 'main' },
+      { key: 'ticketRejected', label: '거절(503)', look: 'rejected' },
+    ],
+  },
+  {
+    key: 'latency',
+    title: '번호표 응답 시간 (ms)',
+    unit: 'ms',
+    series: [
+      { key: 'ticketP50Ms', label: 'p50', look: 'context' },
+      { key: 'ticketP99Ms', label: 'p99', look: 'main' },
+    ],
+  },
+  {
+    key: 'waiting',
+    title: '대기 인원',
+    series: [{ key: 'queueWaiting', label: '대기 인원', look: 'main' }],
+  },
+  {
+    key: 'errors',
+    title: '서버 오류 (5xx)',
+    series: [{ key: 'serverErrors', label: '5xx', look: 'error' }],
+  },
+]);
 
 /**
  * 리포트 구간. 날짜는 시작 시각의 한국 날짜다.

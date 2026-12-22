@@ -156,7 +156,7 @@ const submit = async () => {
       novalidate
       @submit.prevent="submit"
     >
-      <h1 class="text-[28px] leading-[1.25] font-bold tracking-[-0.02em]">
+      <h1 class="text-[32px] leading-[1.25] font-bold tracking-[-0.02em]">
         로그인
       </h1>
       <NoticeBand

@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useServerNow } from '@/shared/time/useServerNow.js';
+import ButtonLink from '@/shared/ui/ButtonLink.vue';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import LoadFailed from '@/shared/ui/LoadFailed.vue';
 import NoticeBand from '@/shared/ui/NoticeBand.vue';
@@ -12,6 +13,7 @@ import { useLoadFailed, usePopupList } from './popupQueries.js';
 
 // FN-03 팝업 목록 (docs/02-screens.md). 로그인하지 않아도 볼 수 있다. 시안 Main, ListEmpty, ListFailed.
 // 화면 조회라 실패해도 자동으로 다시 조회하지 않는다. 보던 목록이 있으면 지우지 않는다.
+// 빈 목록의 "팝업 등록하기"는 로그인하지 않았으면 라우터 가드가 로그인 화면을 거쳐 등록 화면으로 보낸다.
 
 const route = useRoute();
 
@@ -93,7 +95,15 @@ watch(page, () => {
         v-else
         icon="calendar"
         title="지금 예약할 수 있는 팝업이 없어요"
-      />
+        description="새 팝업이 등록되면 여기에 보여드려요. 회원이면 누구나 팝업을 등록할 수 있어요."
+      >
+        <ButtonLink
+          :to="{ name: 'host-popup-new' }"
+          icon="plus"
+        >
+          팝업 등록하기
+        </ButtonLink>
+      </EmptyState>
     </template>
     <LoadFailed
       v-else-if="loadFailed"
