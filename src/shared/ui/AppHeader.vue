@@ -9,6 +9,7 @@ import { headerContext } from './headerContext.js';
 
 // 머리말 (docs/05-design.md 3절, 시안 Login·My의 머리말).
 // 손님: 팝업 · 로그인 · 회원가입. 회원: 팝업 · 마이페이지 · "OOO 님" · 로그아웃.
+// 관리자(role ADMIN)에게만 마이페이지 뒤에 운영 리포트를 보여준다 (FN-14). 권한 검사는 가드와 서버가 한다.
 // 로그인과 회원가입 링크는 지금 보던 화면을 돌아올 곳으로 넘긴다 (FN-02).
 // 대기·예약 화면(route.meta.focus)은 시안 QueueWaiting처럼 로고를 링크로 두지 않고,
 // 메뉴 대신 팝업 이름(headerContext)만 보여준다 (서산 결정 12-14).
@@ -106,6 +107,13 @@ const NAV_LINK_CLASS = [
           :class="NAV_LINK_CLASS"
         >
           마이페이지
+        </RouterLink>
+        <RouterLink
+          v-if="member?.role === 'ADMIN'"
+          :to="{ name: 'admin-report-list' }"
+          :class="NAV_LINK_CLASS"
+        >
+          운영 리포트
         </RouterLink>
         <span class="ml-2 text-[15px] font-medium text-text">{{ member?.name }} 님</span>
         <button
