@@ -1,48 +1,104 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@import './shadcn-variants.css';
 
-/* 토큰은 docs/05-design.md 2절의 이름 그대로다. 색을 컴포넌트에 직접 쓰지 않는다. */
-@theme {
-  --color-text: #16181d;
-  --color-text-sub: #3d434e;
-  --color-text-muted: #5f6673;
-  --color-border: #e4e7ec;
-  --color-border-strong: #c5cad3;
-  --color-surface: #ffffff;
-  --color-surface-sub: #f6f7f9;
-  --color-track: #f1f3f6;
-  --color-primary: #3182f6; /* 더 진하게 할지 미정 (D-3) */
-  --color-primary-text: #1b64da;
-  --color-primary-text-hover: #1957c2;
-  --color-primary-soft: #e8f3ff;
-  --color-primary-soft-border: #c9e2ff;
-  --color-danger-text: #b42318;
-  /* 틀린 입력 칸의 테두리. 시안 SignupError에서 옮겼다 */
-  --color-danger-border: #d92d20;
-  /* 안내 띠의 오류·주의 색. 시안에서 옮겼다 (docs/05-design.md 2절) */
-  --color-danger-soft: #fef1f0;
-  --color-danger-soft-border: #f7c8c3;
-  --color-warning-text: #6b4a00;
-  --color-warning-soft: #fff6db;
-  --color-warning-soft-border: #f2d98a;
-  --color-disabled: #e9ecf1;
-  --color-disabled-text: #5a606c;
+/* shadcn-vue 적용 실험 (docs/plans/2026-12-22-shadcn-trial.md).
+   변수 이름은 shadcn 것이고, 값은 docs/05-design.md 2절의 색이다. 색을 컴포넌트에 직접 쓰지 않는다. */
+@custom-variant dark (&:is(.dark *));
 
-  /* 웹 폰트 파일은 넣지 않았다. 시스템 글꼴로 시작한다 (D-4). */
-  --font-sans: Inter, 'Noto Sans KR', system-ui, sans-serif;
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #16181d;
+  --card: #ffffff;
+  --card-foreground: #16181d;
+  --popover: #ffffff;
+  --popover-foreground: #16181d;
+  --primary: #3182f6; /* 더 진하게 할지 미정 (D-3) */
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f6;
+  --secondary-foreground: #16181d;
+  --muted: #f1f3f6;
+  --muted-foreground: #5f6673;
+  --accent: #f1f3f6;
+  --accent-foreground: #16181d;
+  --destructive: #b42318;
+  --border: #e4e7ec;
+  --input: #c5cad3;
+  --ring: #3182f6;
+  --chart-1: #3182f6;
+  --chart-2: #5f6673;
+  --chart-3: #d92d20;
 
-  --radius-button: 10px;
-  --radius-item: 12px;
-  --radius-card: 16px;
-  --radius-bar: 999px;
+  /* shadcn에 없는 것. 안내 띠(다시 시도하는 중, 오래 실패함)와 링크에 쓴다 */
+  --link: #1b64da;
+  --info-soft: #e8f3ff;
+  --info-border: #c9e2ff;
+  --warning: #6b4a00;
+  --warning-soft: #fff6db;
+  --warning-border: #f2d98a;
+  --destructive-soft: #fef1f0;
+  --destructive-border: #f7c8c3;
+}
+
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  /* 차트 상자의 숫자가 font-mono를 쓴다. 글꼴을 하나로 맞춘다 */
+  --font-mono: var(--font-sans);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+
+  --color-link: var(--link);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-border: var(--destructive-border);
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   body {
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 1.5;
+    @apply bg-background font-sans text-base text-foreground;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
   }
 }
 
